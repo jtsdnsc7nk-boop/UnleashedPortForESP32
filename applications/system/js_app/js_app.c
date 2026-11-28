@@ -208,6 +208,8 @@ void js_cli_execute(PipeSide* pipe, FuriString* args, void* context) {
     furi_record_close(RECORD_STORAGE);
 }
 
+/* ESP32 port: the command is registered at startup (application.fam on_start hook), not
+ * through Unleashed's CLI plugin interface. */
 void js_app_on_system_start(void) {
 #ifdef SRV_CLI
     CliRegistry* registry = furi_record_open(RECORD_CLI);

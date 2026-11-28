@@ -174,6 +174,7 @@ extern double floor(double);
 #include <toolbox/float_tools.h>
 #include <gui/elements.h>
 #include <gui/canvas.h>
+#include <gui/canvas_i.h> /* canvas_get_buffer for FAPs (Unleashed example_canvas_buffer) */
 #include <gui/modules/variable_item_list.h>
 #include <furi_hal_subghz.h>
 #include <furi_hal_resources.h>
@@ -368,6 +369,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x08669c74, .address = (uint32_t)mbedtls_ssl_init }, /* mbedtls_ssl_init */
     { .hash = 0x086b647c, .address = (uint32_t)mbedtls_ssl_read }, /* mbedtls_ssl_read */
     { .hash = 0x08982387, .address = (uint32_t)__unorddf2 }, /* __unorddf2 */
+    { .hash = 0x08cc12d9, .address = (uint32_t)canvas_get_buffer }, /* canvas_get_buffer */
     { .hash = 0x08d63d78, .address = (uint32_t)flipper_format_file_open_new }, /* flipper_format_file_open_new */
     { .hash = 0x0913e1dd, .address = (uint32_t)stream_copy_full }, /* stream_copy_full */
     { .hash = 0x0922fe88, .address = (uint32_t)view_dispatcher_add_view }, /* view_dispatcher_add_view */
@@ -1018,6 +1020,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x8ec45c0d, .address = (uint32_t)furi_string_alloc_printf }, /* furi_string_alloc_printf */
     { .hash = 0x8ed343a1, .address = (uint32_t)furi_stream_buffer_reset }, /* furi_stream_buffer_reset */
     { .hash = 0x8f07d1ff, .address = (uint32_t)subghz_setting_alloc }, /* subghz_setting_alloc */
+    { .hash = 0x8f57ffff, .address = (uint32_t)lroundf }, /* lroundf */
     { .hash = 0x8f8c1d4f, .address = (uint32_t)mjs_is_function }, /* mjs_is_function */
     { .hash = 0x8f9108a1, .address = (uint32_t)furi_stream_buffer_receive }, /* furi_stream_buffer_receive */
     { .hash = 0x8fadabe5, .address = (uint32_t)subghz_devices_stop_async_rx }, /* subghz_devices_stop_async_rx */

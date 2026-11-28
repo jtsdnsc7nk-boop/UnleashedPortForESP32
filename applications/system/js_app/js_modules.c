@@ -5,9 +5,6 @@
 #include <assets_icons.h>
 
 #include "modules/js_flipper.h"
-#ifdef FW_CFG_unit_tests
-#include "modules/js_tests.h"
-#endif
 
 #ifdef ESP_PLATFORM
 #include <flipper_application/plugins/plugin_manager.h>
@@ -101,9 +98,6 @@ ARRAY_DEF(JsModuleArray, JsModuleData, M_POD_OPLIST); //-V658
 
 static const JsModuleDescriptor modules_builtin[] = {
     {"flipper", js_flipper_create, NULL, NULL},
-#ifdef FW_CFG_unit_tests
-    {"tests", js_tests_create, NULL, NULL},
-#endif
 };
 
 struct JsModules {
@@ -381,6 +375,7 @@ static const char* extra_features[] = {
     "infrared-send",
     "subghz",
     "usbdisk",
+    "usbdisk-createimage",
     "vgm",
 };
 
