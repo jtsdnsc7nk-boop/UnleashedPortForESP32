@@ -125,7 +125,7 @@ while IFS='|' read -r APPID EP CDEF SRCS; do
         echo "  ✗ ${APPID}: build failed (see .build_${APPID}.log)"
         FAILED+=("$APPID")
     fi
-done <<< "$PLUGINS"
+done <<< "$(printf '%s' "$PLUGINS" | tr -d '\r')"  # strip CR from Windows python output
 
 echo ""
 echo "═══════════════════════════════════════════════════"
