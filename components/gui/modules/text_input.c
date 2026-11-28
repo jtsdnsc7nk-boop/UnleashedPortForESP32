@@ -49,6 +49,10 @@ static const uint8_t keyboard_origin_y = 29;
 static const uint8_t keyboard_row_count = 3;
 static const uint8_t keyboard_count = 3;
 
+/* Furthest a character can sit from the cursor and still reach the 120 px text line
+ * (Unleashed #1239); bounds the stack copy in the draw callback. */
+#define TEXT_INPUT_LINE_CHARS_MAX 127
+
 #define ENTER_KEY           '\r'
 #define BACKSPACE_KEY       '\b'
 #define SWITCH_KEYBOARD_KEY '\t'
@@ -269,7 +273,9 @@ static void text_input_backspace_cb(TextInputModel* model) {
 
 static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
     TextInputModel* model = _model;
-    uint8_t text_length = model->text_buffer ? strlen(model->text_buffer) : 0;
+    const char* text = model->text_buffer ? model->text_buffer : "";
+    /* Unleashed #1239: not a uint8_t, a 256+ character text would wrap */
+    size_t text_length = strlen(text);
     uint8_t needed_string_width = canvas_width(canvas) - 8;
     uint8_t start_pos = 4;
 
@@ -282,13 +288,15 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
     canvas_draw_str(canvas, 2, 8, model->header);
     elements_slightly_rounded_frame(canvas, 1, 12, 126, 15);
 
-    char buf[text_length + 1];
-    if(model->text_buffer) {
-        strlcpy(buf, model->text_buffer, sizeof(buf));
-    } else {
-        buf[0] = '\0';
-    }
+    /* Unleashed #1239: copy only the window around the cursor, with room for the cursor mark
+     * and the trailing "..." that are written into it below (the old buffer had neither). */
+    const size_t before = MIN(cursor_pos, (size_t)TEXT_INPUT_LINE_CHARS_MAX);
+    const size_t after = MIN(text_length - cursor_pos, (size_t)TEXT_INPUT_LINE_CHARS_MAX);
+    char buf[before + after + 1 + 3 + 1];
+    memcpy(buf, text + cursor_pos - before, before + after);
+    buf[before + after] = '\0';
     char* str = buf;
+    cursor_pos = before;
 
     if(model->clear_default_text) {
         elements_slightly_rounded_box(
