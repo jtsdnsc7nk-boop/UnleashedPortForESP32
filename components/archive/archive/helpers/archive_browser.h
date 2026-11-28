@@ -2,6 +2,9 @@
 
 #include "../archive_i.h"
 #include <storage/storage.h>
+/* ESP32 port: no LF RFID lib here; same values as Unleashed lib/lfrfid/tools/t5577_file.h */
+#define T5577_FILE_EXTENSION ".t5577"
+#define T5577_APP_PATH       EXT_PATH("apps/RFID/t5577.fap")
 
 #define TAB_LEFT          InputKeyLeft // Default tab switch direction
 #define TAB_DEFAULT       ArchiveTabFavorites // Start tab
@@ -16,6 +19,7 @@ static const char* const tab_default_paths[] = {
     [ArchiveTabLFRFID] = EXT_PATH("lfrfid"),
     [ArchiveTabInfrared] = EXT_PATH("infrared"),
     [ArchiveTabBadUsb] = EXT_PATH("badusb"),
+    [ArchiveTabPhone] = EXT_PATH("phonebook"),
     [ArchiveTabU2f] = "/app:u2f",
     [ArchiveTabApplications] = EXT_PATH("apps"),
     [ArchiveTabInternal] = STORAGE_INT_PATH_PREFIX,
@@ -30,7 +34,9 @@ static const char* const known_ext[] = {
     [ArchiveFileTypeLFRFID] = ".rfid",
     [ArchiveFileTypeInfrared] = ".ir",
     [ArchiveFileTypeBadUsb] = ".txt",
+    [ArchiveFileTypePhone] = ".phone",
     [ArchiveFileTypeU2f] = "?",
+    [ArchiveFileTypeT5577] = T5577_FILE_EXTENSION,
     [ArchiveFileTypeApplication] = ".fap",
     [ArchiveFileTypeJS] = ".js",
     [ArchiveFileTypeMp3] = ".mp3",
@@ -38,31 +44,31 @@ static const char* const known_ext[] = {
     [ArchiveFileTypeUpdateManifest] = ".fuf",
     [ArchiveFileTypeFolder] = "?",
     [ArchiveFileTypeUnknown] = "*",
-    [ArchiveFileTypeAppOrJs] = ".fap|.js",
     [ArchiveFileTypeSetting] = "?",
 };
 
-static const ArchiveFileTypeEnum known_type[] = {
-    [ArchiveTabFavorites] = ArchiveFileTypeUnknown,
-    [ArchiveTabIButton] = ArchiveFileTypeIButton,
-    [ArchiveTabNFC] = ArchiveFileTypeNFC,
-    [ArchiveTabSubGhz] = ArchiveFileTypeSubGhz,
-    [ArchiveTabSubGhzRemote] = ArchiveFileTypeSubGhzRemote,
-    [ArchiveTabLFRFID] = ArchiveFileTypeLFRFID,
-    [ArchiveTabInfrared] = ArchiveFileTypeInfrared,
-    [ArchiveTabBadUsb] = ArchiveFileTypeBadUsb,
-    [ArchiveTabU2f] = ArchiveFileTypeU2f,
-    [ArchiveTabApplications] = ArchiveFileTypeAppOrJs,
-    [ArchiveTabInternal] = ArchiveFileTypeUnknown,
-    [ArchiveTabBrowser] = ArchiveFileTypeUnknown,
+// What each tab lists, which is not the same question as what type a file is: a tab can hold
+// more than one kind, and "*" is every kind. A filter with a "|" in it is nothing any file is,
+// so these cannot live in known_ext, and C cannot index that table from here either - so an
+// extension a tab shares with a file type is written twice. Keep the two in step.
+static const char* const tab_ext[] = {
+    [ArchiveTabFavorites] = "*",
+    [ArchiveTabIButton] = ".ibtn",
+    [ArchiveTabNFC] = ".nfc",
+    [ArchiveTabSubGhz] = ".sub",
+    [ArchiveTabSubGhzRemote] = ".txt",
+    [ArchiveTabLFRFID] = ".rfid|" T5577_FILE_EXTENSION, // the keys, and the dumps beside them
+    [ArchiveTabInfrared] = ".ir",
+    [ArchiveTabBadUsb] = ".txt",
+    [ArchiveTabPhone] = ".phone",
+    [ArchiveTabU2f] = "?",
+    [ArchiveTabApplications] = ".fap|.js",
+    [ArchiveTabInternal] = "*",
+    [ArchiveTabBrowser] = "*",
 };
 
-static inline ArchiveFileTypeEnum archive_get_tab_filetype(ArchiveTabEnum tab) {
-    return known_type[tab];
-}
-
 static inline const char* archive_get_tab_ext(ArchiveTabEnum tab) {
-    return known_ext[archive_get_tab_filetype(tab)];
+    return tab_ext[tab];
 }
 
 static inline const char* archive_get_default_path(ArchiveTabEnum tab) {

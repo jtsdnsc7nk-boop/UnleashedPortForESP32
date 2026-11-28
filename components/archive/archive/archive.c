@@ -116,6 +116,8 @@ int32_t archive_app(void* p) {
     ArchiveApp* archive = archive_alloc();
     view_dispatcher_attach_to_gui(
         archive->view_dispatcher, archive->gui, ViewDispatcherTypeFullscreen);
+    /* Unleashed shows a loading view here (view_dispatcher_show_loading); the port's
+     * view dispatcher has no such helper, so the brief desktop flash remains. */
     scene_manager_next_scene(archive->scene_manager, ArchiveAppSceneBrowser);
     view_dispatcher_run(archive->view_dispatcher);
 

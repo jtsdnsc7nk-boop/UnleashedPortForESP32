@@ -12,11 +12,11 @@
 #include "../helpers/archive_files.h"
 #include "../helpers/archive_menu.h"
 #include "../helpers/archive_favorites.h"
-#include "gui/modules/file_browser_worker.h"
+#include <gui/modules/file_browser_worker.h>
 
 #define MAX_LEN_PX   110
 #define MAX_NAME_LEN 255
-#define MAX_EXT_LEN  6
+#define MAX_EXT_LEN  7 // ".t5577", the longest known one, plus room for strlcpy's NUL
 #define FRAME_HEIGHT 12
 #define MENU_ITEMS   5u
 #define MOVE_OFFSET  5u
@@ -34,6 +34,7 @@ typedef enum {
     ArchiveTabInfrared,
     ArchiveTabIButton,
     ArchiveTabBadUsb,
+    ArchiveTabPhone,
     ArchiveTabU2f,
     ArchiveTabApplications,
     ArchiveTabInternal,
