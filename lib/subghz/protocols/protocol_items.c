@@ -2,7 +2,7 @@
 
 const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_gate_tx,       &subghz_protocol_keeloq,
-    &subghz_protocol_nice_flo,      &subghz_protocol_came,
+    &subghz_protocol_nice_flo,      &subghz_protocol_came,          &subghz_protocol_prastel,
     &subghz_protocol_faac_slh,      &subghz_protocol_nice_flor_s,
     &subghz_protocol_came_twee,     &subghz_protocol_came_atomo,
     &subghz_protocol_nero_sketch,   &subghz_protocol_ido,
@@ -28,11 +28,17 @@ const SubGhzProtocol* const subghz_protocol_registry_items[] = {
     &subghz_protocol_feron,         &subghz_protocol_roger,
     &subghz_protocol_elplast,       &subghz_protocol_treadmill37,
     &subghz_protocol_beninca_arc,   &subghz_protocol_jarolift,
-    &subghz_protocol_ditec_gol4,    &subghz_protocol_keyfinder,
+    &subghz_protocol_ditec_gol4,    &subghz_protocol_doorbell32,
+    &subghz_protocol_keyfinder,
     &tpms_protocol_schrader_gg4, &tpms_protocol_ford,
     &tpms_protocol_renault,      &tpms_protocol_citroen,
     &tpms_protocol_pmv107j,         &subghz_protocol_holtek_ht6p20b,
     &subghz_protocol_agilize_key_pro,
+    /* Added from Unleashed firmware (GPLv3) */
+    &subghz_protocol_keyfinder2,    &subghz_protocol_nord_ice,
+    &subghz_protocol_allstar_firefly, &subghz_protocol_telcoma_edge,
+    &subghz_protocol_freezer,       &subghz_protocol_faac_tm,
+    &subghz_protocol_proteco,       &subghz_protocol_belkorn,
 };
 
 const SubGhzProtocolRegistry subghz_protocol_registry = {

@@ -65,4 +65,15 @@
 #include "tpms_pmv107j.h"
 #include "holtek_ht6p20b.h"
 #include "agilize_key_pro.h"
+/* Added from Unleashed firmware (GPLv3) */
+#include "prastel.h"
+#include "doorbell32.h"
+#include "keyfinder2.h"
+#include "nord_ice.h"
+#include "allstar_firefly.h"
+#include "telcoma_edge.h"
+#include "freezer.h"
+#include "faac_tm.h"
+#include "proteco.h"
+#include "belkorn.h"
 
