@@ -194,6 +194,25 @@ InfraredErrorCode infrared_add_remote_with_button(
     const InfraredSignal* signal);
 
 /**
+ * @brief Add a new remote with a given name and a single signal.
+ *
+ * If a remote with that name already exists, a number is appended to keep it distinct,
+ * the same way infrared_add_remote_with_button() does.
+ */
+InfraredErrorCode infrared_add_named_remote_with_button(
+    const InfraredApp* infrared,
+    const char* remote_name,
+    const char* button_name,
+    const InfraredSignal* signal);
+
+/**
+ * @brief Find a remote name that is not taken yet in the given directory.
+ *
+ * If the suggested name is free it is left as is, otherwise a number is appended.
+ */
+void infrared_find_vacant_remote_name(FuriString* name, const char* path);
+
+/**
  * @brief Rename the currently loaded remote.
  *
  * @param[in] infrared pointer to the application instance.

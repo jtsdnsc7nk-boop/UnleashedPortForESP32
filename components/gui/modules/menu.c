@@ -13,6 +13,7 @@
 #include <momentum_settings.h>
 #include <m-array.h>
 #include <saved_struct.h>
+#include "menu_style_unleashed.h"
 
 /* Centered/aligned scrollable text line, using the port's _str helper
  * (same parameters as Momentum's elements_scrollable_text_line_centered). */
@@ -171,7 +172,33 @@ typedef struct {
     size_t position;
     size_t scroll_counter;
     size_t vertical_offset;
+    size_t ul_offset; /* scratch for the Unleashed styles (UlMenuModel.offset) */
 } MenuModel;
+
+_Static_assert(sizeof(MenuItem) == sizeof(UlMenuItem), "MenuItem layout must match UlMenuItem");
+
+/* Unleashed styles (menu_style_ul_*.c), or NULL for the port's own ones */
+static const UlMenuStyle* menu_style_ul_get(MenuStyle style) {
+    switch(style) {
+    case MenuStyleGrid:
+        return &menu_style_ul_grid;
+    case MenuStyleMacintosh:
+        return &menu_style_ul_macintosh;
+    case MenuStyle3D:
+        return &menu_style_ul_3d;
+    default:
+        return NULL;
+    }
+}
+
+static void menu_style_ul_view(MenuModel* model, UlMenuModel* view, const UlMenuStyle* style) {
+    view->items = (UlMenuItem*)MenuItemArray_get(model->items, 0);
+    view->count = MenuItemArray_size(model->items);
+    view->position = model->position;
+    view->scroll_counter = model->scroll_counter;
+    view->offset = model->ul_offset;
+    view->style = style;
+}
 
 static void menu_process_up(Menu* menu);
 static void menu_process_down(Menu* menu);
@@ -254,6 +281,15 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         MenuItem* item;
         size_t shift_position;
         FuriString* name = furi_string_alloc();
+        const UlMenuStyle* ul_style = menu_style_ul_get(menu_get_style());
+        if(ul_style) {
+            UlMenuModel view;
+            menu_style_ul_view(model, &view, ul_style);
+            ul_style->draw(canvas, &view);
+            model->ul_offset = view.offset;
+            furi_string_free(name);
+            return;
+        }
         switch(menu_get_style()) {
         case MenuStyleList: {
             for(uint8_t i = 0; i < 3; i++) {
@@ -679,6 +715,30 @@ static bool menu_input_callback(InputEvent* event, void* context) {
         }
     }
 
+    const UlMenuStyle* ul_style = menu_style_ul_get(menu_get_style());
+    if(ul_style && (event->type == InputTypeShort || event->type == InputTypeRepeat) &&
+       (event->key == InputKeyUp || event->key == InputKeyDown || event->key == InputKeyLeft ||
+        event->key == InputKeyRight)) {
+        size_t position = 0;
+        bool valid = false;
+        with_view_model(
+            menu->view,
+            MenuModel* model,
+            {
+                size_t count = MenuItemArray_size(model->items);
+                if(count) {
+                    UlMenuModel view;
+                    menu_style_ul_view(model, &view, ul_style);
+                    position = ul_style->navigate(&view, event->key);
+                    model->ul_offset = view.offset;
+                    valid = position < count;
+                }
+            },
+            false);
+        if(valid) menu_set_position(menu, position);
+        return true;
+    }
+
     if(event->type == InputTypeShort || event->type == InputTypeRepeat) {
         switch(event->key) {
         case InputKeyUp:
@@ -727,6 +787,9 @@ static bool menu_style_is_horizontal(MenuStyle style) {
     case MenuStylePs4:
     case MenuStyleVertical:
     case MenuStyleCoverFlow:
+    case MenuStyleGrid:
+    case MenuStyleMacintosh:
+    case MenuStyle3D:
         return true;
     default:
         return false;

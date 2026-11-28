@@ -666,3 +666,13 @@ App(
     requires=["nfc"],
     sources=["plugins/supported_cards/sevppk_tk.c"],
 )
+
+# Added from Unleashed firmware (GPLv3): Bambu Lab filament spool parser (U-Zyn Chua)
+App(
+    appid="bambu_parser",
+    apptype=FlipperAppType.PLUGIN,
+    entry_point="bambu_plugin_ep",
+    targets=["f7", "f32"],
+    requires=["nfc"],
+    sources=["plugins/supported_cards/bambu.c"],
+)

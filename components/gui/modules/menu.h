@@ -81,6 +81,9 @@ typedef enum {
     MenuStyleCompact, // dense two-column list
     MenuStyleMNTM, // Momentum home-screen dashboard
     MenuStyleCoverFlow, // album-coverflow carousel
+    MenuStyleGrid, // Unleashed: 5x3 icon grid
+    MenuStyleMacintosh, // Unleashed: classic Mac OS desktop
+    MenuStyle3D, // Unleashed: 3D carousel
     MenuStyleCount,
 } MenuStyle;
 

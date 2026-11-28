@@ -85,6 +85,9 @@ static const char* const menu_style_text[MenuStyleCount] = {
     "Compact",
     "MNTM",
     "CoverFlow",
+    "Grid",
+    "Macintosh",
+    "3D",
 };
 
 static void menu_style_changed(VariableItem* item) {

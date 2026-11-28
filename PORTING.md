@@ -28,6 +28,10 @@ dictionaries and most system apps were present. This work fills the gaps.
 | NFC transit parsers SZPPK, SK, SEVPPK | `.fal` plugins | Read-only MIFARE Classic parsers + `mf_classic_parser_util.h` + `sz_id/sk_id/sev_id.nfc`. Built with the `FAP_SOURCES` override; `mf_classic_get_total_block_num` and `mf_classic_is_sector_read` exported. | `.fal` builds, 0 unresolved symbols |
 | Sub-GHz decoders: Doorbell32, Keyfinder2, Nord Ice, Allstar Firefly, Telcoma Edge, Freezer, FAAC TM, Proteco | Firmware (`lib/subghz`) | Copied with Unleashed's shared `common.c/h` vtable helpers. No HAL calls beyond what the port has. Vtables use designated initializers, so the port's extra decoder slots (`get_generic`, `get_hash_data_long`, `get_string_brief`) default to NULL. Registered in `protocol_items.c/h`. | Builds clean, no warnings; in firmware |
 | Sub-GHz decoders: Belkorn, Prastel | Firmware | Rolling-code protocols. **Ported decode-only** with `tools/unleashed_port/strip_encoder.py`, see below. | Builds clean; decode-only |
+| Main-menu styles Grid, Macintosh, 3D (`@apfxtech`) | Firmware (`components/gui`) | The port already draws 9 menu styles inside `components/gui/modules/menu.c` (List, Wii, DSi, PS4, Vertical, C64, Compact, MNTM, CoverFlow), so Unleashed's plugin loader isn't needed. The 3 styles the port lacked are compiled in as `menu_style_ul_*.c` with the drawing code unchanged. `menu_style_unleashed.h` gives them Unleashed's `MenuModel`/`MenuStyle` shape, and `menu.c` hands them a view of its own model. Appended to the `MenuStyle` enum, so saved settings keep their meaning. They're selected in Settings → Interface → Menu style. All three use Left/Right input mode, so turning the wheel steps through items. | In firmware |
+| Infrared: save a Universal Remote button | Firmware | Unleashed's `universal_save` / `_name` / `_done` scenes, plus `infrared_brute_force_load_signal()` / `_get_current_record_name()` in `lib/infrared`. While a universal remote is sending, pause it, pick the signal, then press **Down** (on the T-Embed: hold and turn the wheel) to save that signal to a new or existing remote. The port's ESP32 IR settings code is untouched. | In firmware |
+| Dolphin animations `L2_FlipperCity`, `L3_Fireplace`, `L3_FlipperMustache` | SD data | Compiled from Unleashed's PNGs with Unleashed's `scripts/assets.py dolphin`; the output is byte-identical to the port's existing `.bm` files. `sdcard/dolphin/manifest.txt` is now Unleashed's. | Done |
+| Bambu Lab filament tag parser (U-Zyn Chua) | `.fal` plugin | Reads the filament type, colour and weight from your own spool tags. The port already shipped a prebuilt `bambu_parser.fal` with no source; it is now built from Unleashed's source in this tree. | `.fal` builds, 0 unresolved symbols |
 | Remote Analyzer (`@xMasterX`) | FAP | Upstream ships 3 `fal_embedded` plugins loaded via PluginManager; `buildFap.sh` has no `fal_embedded`, so all sources are linked into one `.fap` and `helpers/ra_plugin_loader.c` resolves the plugins from a static table. Scene code unchanged. CC1101 access (`cc1101_*` on `furi_hal_spi_bus_handle_subghz`) maps 1:1 to the port's driver. Local `subghz_protocol_decoder_base_get_type()` fallback (this port lacks Unleashed's `get_type` slot). 46 firmware symbols exported in `firmware_api.c`. | `remote_analyzer.fap` builds, 0 unresolved symbols |
 
 ### Decode-only protocols
@@ -129,11 +133,20 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
 | Item | Rating | Notes |
 |---|---|---|
 | `nfc/assets/mf_plus_dict.nfc`, `mf_ultralight_aes_dict.nfc` | [needs HAL work] | The port's NFC app doesn't read these yet. Bring over the Unleashed NFC scenes that use them first. |
-| `system/menu_styles` (PS4, Wii, DSi, Coverflow, ...) | [needs HAL work] | Unleashed loads menu styles as plugins from the loader (`loader_menu_style_load`); this port's loader has a fixed `MenuStyle` enum. Needs the loader plugin hook ported. |
+| NFC: MIFARE Plus SL3 dictionary attack and emulation, Ultralight AES, Texkom, generic key-dictionary manager | [needs HAL work] | Needs Unleashed's `lib/nfc` MIFARE Plus crypto/listener and Texkom protocol (the port's `components/nfc` lacks them), and then about 45 NFC app scenes on top. The port already manages the MIFARE Classic and Ultralight C user dictionaries with the older per-protocol scenes. |
 | `system/sim800` | [needs HAL work] | `furi_hal_serial` on an external UART; a GSM module on the T-Embed's Grove port. |
 | `services/gps`, `services/network`, `example_gps`, `example_network` | [needs HAL work] | New Unleashed services; `network` would map naturally onto ESP32 WiFi. |
 | `example_canvas_buffer` | [easy port] | Example only. |
 | Core apps (NFC, Sub-GHz, GUI, Archive, Bad USB) | [needs HAL work] | Both trees have diverged (100+ differing files in NFC and Sub-GHz). Cherry-pick individual features, don't sync wholesale. |
+
+### Already present in the port in its own form
+
+| Unleashed feature | Port equivalent |
+|---|---|
+| Desktop Quick Settings (brightness / volume / vibro from the lock menu) | Lock screen style "Momentum" (Control Center grid with sliders) |
+| Sub-GHz radio and signal settings, Add Manually, frequency analyzer (moved to plugins in Unleashed) | Built-in scenes `radio_settings`, `signal_settings`, `set_type`, frequency analyzer |
+| Sub-GHz RAW editor | `applications_user/subghz_raw_edit` |
+| Bad USB keyboard layouts | `sdcard/badusb/assets/layouts` with the port's own loader (Unleashed only moved the code into `ducky_layout.c`) |
 
 ## Porting more later
 
