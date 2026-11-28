@@ -50,7 +50,8 @@ This is deliberate, not an unfinished port. Don't re-add it.
 - ESP-IDF v5.4.1 (`git describe` = `v5.4.1`), T-Embed CC1101 target via
   `python winbuild.py build --board t_embed`: baseline and this branch both build.
 - On-device: flashed over USB (bootloader, partitions, app, otadata all
-  hash-verified). **Functional test on the device screen is still pending.**
+  hash-verified), then smoke-tested on the device screen; see
+  [Device test results](#device-test-results).
 - Windows build notes: ESP-IDF's `export.sh` refuses MSYS/Git Bash, so for
   `buildFap.sh` set `IDF_PATH` and put the xtensa toolchain `bin` on `PATH` by hand;
   `tools/fam/compile_icons.py` needs Pillow; `tools/add_symbol.py` needs
@@ -58,6 +59,47 @@ This is deliberate, not an unfinished port. Don't re-add it.
   data objects such as `gpio_speaker` without `&`, so fix those by hand.
 - The port's CMake patches `components/esp_wifi/lib/esp32s3/libnet80211.a` inside
   the ESP-IDF tree (WIFITE), so IDF reports `v5.4.1-dirty`. That's expected.
+
+## Device test results
+
+Smoke test on 2026-11-28: LilyGo T-Embed CC1101 running this branch's firmware
+(qFlipper shows firmware 1.4.3, hardware `1F32B0C0`). The device was driven
+through qFlipper 1.3.3's screen stream in qFlipper mode (USB `0483:5740`, COM6).
+Only the tester's own remote was used, and nothing was transmitted. Screenshots
+are in `C:\fz\out\device_test_2026-11-28\` (outside the repo), numbered as below.
+
+| Check | Result | Notes |
+|---|---|---|
+| Boot to desktop | **Pass** | Desktop and idle animation, no crash. The device stayed up for the whole session, apart from the two RPC hangs below that needed a manual restart. (01, 18) |
+| Sub-GHz → Read | **Pass** | Opens and listens (433.07 MHz, AM650, external CC1101). Nothing decoded on the fixed frequency. With hopping on, the tester's remote decoded as **Somfy Keytis** at 433.92 MHz AM (1/55). Somfy Keytis was already in the port. None of the 10 new decoders could be tried on air (no matching remote), so they are **untested** on the device. (02, 03) |
+| Apps → Sub-GHz → Remote Analyzer | **Pass** (after re-upload) | First try: hourglass, then straight back to the file list with no error message. The `.fap` read back from the SD card had the right size but 29 corrupted bytes at offset `0x17018`, although qFlipper had reported the upload as successful (see the upload bugs below). After a re-upload that read back byte-identical, it launched: the menu (Read / Decode RAW File / Frequency Analyzer / How to use) works, the Frequency Analyzer reacted to the remote at 433.44–433.46 MHz with strong RSSI (Somfy transmits at 433.42 MHz), the About screen ("How to use") opens, and Back exits cleanly to the file list. Minor: the About text says "internal radio"; on the T-Embed the CC1101 is the external module. (04–08) |
+| Apps → Scripts → js_examples | **Pass** | `gui.js`: the demo menu opens, views switch ("Empty screen" and back), and it exits with `--- DONE ---`. `math.js`: all visible results correct (min 3, pow 8, sign −1, sin(π/2) 1, sqrt 5, trunc 5). (09–11) |
+| Infrared → Universal Remotes → TV, Audio | **Pass** (UI only) | Both remotes open with their button layouts (TV: Power/Mute/Channel/Volume; Audio: Power/Mute/Play/Pause/Prev/Next/Volume). Nothing was transmitted. The universal remote only parses the `.ir` database when a button is pressed, so the merged DB entries were not exercised. (12, 13) |
+| NFC app | **Pass** (app opens) | Read / Clone / Extract MFC Keys / Saved menu. (14) |
+| NFC parsers SZPPK, SK, SEVPPK | **Untested** | They need the matching Russian regional transit cards. None was available. The `.fal` files are on the SD card. |
+
+### Bugs found: RPC storage writes (qFlipper upload)
+
+The new SD files were uploaded through qFlipper's file manager. Two problems
+showed up, both in this port's RPC/USB storage-write path rather than in the
+ported content:
+
+1. **Large writes hang the RPC session.** Uploading `ac.ir` (346 KB) together
+   with `tv.ir` and `audio.ir` stopped at 49% with `Storage Write ... ERROR:
+   Operation timeout`. After that every RPC call timed out (ScreenStream,
+   Storage Info) while the device UI stayed responsive and USB stayed
+   enumerated, and only a device restart recovered it. A second try with
+   `ac.ir` alone succeeded. Uploading `files.txt` (446 KB) alone reproduced the
+   hang at about 85%. (15–17)
+2. **Silent data corruption.** The first `remote_analyzer.fap` upload (141 KB)
+   was reported as successful but read back with 29 wrong bytes in one 62-byte
+   window. A re-upload was byte-identical. The other uploads were not read back,
+   so other files on the card may also be affected. The corrupted copy is kept
+   as `remote_analyzer_corrupt_readback.fap` in the screenshot folder.
+
+Until this is fixed, copy large or important SD files with a card reader, or
+read them back to check them after a qFlipper upload. `files.txt` (an SD
+manifest only) was not uploaded to the device for this reason.
 
 ## Not ported, and why
 
