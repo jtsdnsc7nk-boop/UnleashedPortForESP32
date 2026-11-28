@@ -27,6 +27,17 @@ Material taken from it (see PORTING.md for how each item was adapted):
   parser by U-Zyn Chua (GPLv3)
 - `sdcard/dolphin/`: `L2_FlipperCity`, `L3_Fireplace`, `L3_FlipperMustache`
   animations and `manifest.txt`
+- `components/nfc/` and `applications/main/nfc/`: three-way merged with Unleashed
+  (MIFARE Plus SL3, Ultralight AES, Texkom, key-dictionary manager and many fixes);
+  `components/nfc/helpers/one_wire/maxim_crc.*` from Unleashed `lib/one_wire`
+- `lib/subghz/protocols/`: 34 static protocols updated to Unleashed; Sub-GHz app fixes
+- `applications_user/subghz_raw_edit/`: Sub-GHz RAW Edit v2.0 by Lechnio (GPLv3)
+- `components/archive/`, `applications/system/js_app/`, `applications/main/bad_usb/`,
+  `applications/services/storage/`, `components/gui/modules/{loading,text_input}.c`:
+  merged with or patched from Unleashed
+- `applications_user/example_canvas_buffer/`: 3D cube example by @apfxtech
+- `sdcard/nfc/assets/mf_plus_dict.nfc`, `mf_ultralight_aes_dict.nfc`,
+  `sdcard/badusb/assets/layouts/ja-JP.kl`, `sdcard/subghz/assets/keeloq_mfcodes_user.example`
 - `sdcard/apps/Scripts/js_examples/`, `sdcard/subplaylist/example_playlist.txt`,
   `applications/system/js_app/examples/.../gui.js`
 

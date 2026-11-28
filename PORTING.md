@@ -104,6 +104,30 @@ After the card swap, qFlipper's device page shows "Databases: missing" where it
 showed "installed" before. The card's `Manifest` file wasn't touched, so this is
 noted here but not yet explained.
 
+### Third round: full NFC sync and the rest (commits `7003cf8`..`e5f6c9c`)
+
+Method: `tools/unleashed_port/nfc_sync.py` and the include-agnostic
+`tools/unleashed_port/unleashed_sync.py` find the Unleashed commit each port directory is closest
+to, then three-way merge per file: Unleashed's version where the port never changed the file, the
+port's where Unleashed never did, `git merge-file --diff3` where both did, conflicts resolved by
+hand. Port-specific code (PN532, Chameleon, encoder navigation, static linking) is kept.
+
+| Area | Base | What came over |
+|---|---|---|
+| `components/nfc` (lib) | `b1796cc28d` (168/222 identical) | MIFARE Plus SL3 read, dictionary attack and emulation (AES-128 via mbedtls), Ultralight AES, Texkom protocol, MIFARE Plus 2K SL1 detection, FeliCa/EMV/Classic/Ultralight/DESFire/SLIX/Type 4 fixes. 2 conflicts resolved: MFC detection keeps the port's SAK-only path (PN532 can't send raw AUTH) plus Unleashed's Plus 2K check. |
+| NFC app | `4cc5b089ff` (254/296) | Generic key-dictionary manager for Classic, Plus, UL-C and UL-AES (replaces the 12 per-protocol key scenes), MIFARE Plus info/version/keys/update-from-card scenes, UL-AES dictionary attack, per-protocol "extra scenes" (added to the port's statically linked protocol support), progress bar in the loading view. All 45 parser plugins rebuilt. |
+| Texkom on PN532 | | `FuriHalNfcTechTexkom` added; the PN532 HAL refuses it and the scanner skips it. |
+| Sub-GHz | per file | 34 static protocols the port carried unmodified updated to Unleashed HEAD (Feron checksum, Nero Radio detection...). Rolling-code protocol files untouched. Commits applied: long-name rename, 317.0/336.1 MHz, IgnoreFilter, RAW More -> Edit, Ansonic/CAME Twee false positives, unknown-preset exit + Security+ 2.0 leak, CLI on the internal radio. New optional decoder `get_type` slot (no firmware caller yet, so older FAP-defined protocols are unaffected). |
+| Sub-GHz RAW Edit | | v1.7 -> v2.0 (SD-backed, copy/paste, undo, decode, locate), button picker disabled. |
+| Archive | `ee59533631` (17/23) | Safer selection in partly loaded folders, text-only Show, Phone/T5577 types. |
+| JS app, Infrared, Bad USB, Storage | 63/67, 42/48, 19/30, 17/21 | `usbdisk.createImage`, event loop and subghz module fixes; Bad USB `DUCKY_LANG`; storage external API rework and SD icon repaint; TextInput overflow fix in the GUI. |
+| SD | | `mf_plus_dict.nfc`, `mf_ultralight_aes_dict.nfc`, `ja-JP.kl`, `keeloq_mfcodes_user.example`. |
+| Examples | | `example_canvas_buffer` ("[GUI] 3D cube") as a FAP in `apps/Examples`. |
+| About | | Shows "Unleashed Firmware port / by k0zer0" (`components/toolbox/fw_version.h`). |
+
+Build: firmware and all FAPs/`.fal` build with 0 unresolved symbols. On-device check of this round:
+see below.
+
 ### Bugs found: RPC storage writes (qFlipper upload)
 
 The new SD files were uploaded through qFlipper's file manager. Two problems
@@ -148,18 +172,20 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
 | `subghz/assets/keeloq_mfcodes`, `nice_flor_s`, `alutech_at_4n` | Encrypted with the Flipper secure-enclave key. Crypto is stubbed on this port, so they can't be decrypted. Only the plain-text `keeloq_mfcodes_user` list works. Not bypassed, by design. **[blocked]** |
 | `system/t5577`, `lfrfid/assets/t5577_dict.lfrfid` | The T-Embed CC1101 has no 125 kHz LF front end. **[blocked]** |
 | `extra_resources/swd_scripts` | No SWD probe app on this port. **[blocked]** |
+| Unleashed rolling-code transmit additions: Add Manually for BelKorn, FAAC FIX, Nice O-Code, Hiland, Alutech "smart clone packs", KeeLoq counter modes | They create transmittable frames for rolling-code systems, i.e. clone a remote's next codes. Kept out, matching the decode-only choice for rolling codes. **[illegal-skip]** |
+| Sub-GHz RAW Edit button picker | Re-encodes a captured rolling-code remote for a button it never sent. RAW Edit v2.0 is ported with only this picker disabled (`btn_probe`). **[illegal-skip]** |
 | JS examples `bad_uart`, `gpio`, `i2c`, `spi`, `uart_echo*`, `usbdisk` | Need `js_serial/gpio/i2c/spi/usbdisk`, which are excluded from this port's static JS module set pending HAL work. **[needs HAL work]**, only on request. |
 
 ### Possible later ports
 
 | Item | Rating | Notes |
 |---|---|---|
-| `nfc/assets/mf_plus_dict.nfc`, `mf_ultralight_aes_dict.nfc` | [needs HAL work] | The port's NFC app doesn't read these yet. Bring over the Unleashed NFC scenes that use them first. |
-| NFC: MIFARE Plus SL3 dictionary attack and emulation, Ultralight AES, Texkom, generic key-dictionary manager | [needs HAL work] | Needs Unleashed's `lib/nfc` MIFARE Plus crypto/listener and Texkom protocol (the port's `components/nfc` lacks them), and then about 45 NFC app scenes on top. The port already manages the MIFARE Classic and Ultralight C user dictionaries with the older per-protocol scenes. |
-| `system/sim800` | [needs HAL work] | `furi_hal_serial` on an external UART; a GSM module on the T-Embed's Grove port. |
-| `services/gps`, `services/network`, `example_gps`, `example_network` | [needs HAL work] | New Unleashed services; `network` would map naturally onto ESP32 WiFi. |
-| `example_canvas_buffer` | [easy port] | Example only. |
-| Core apps (NFC, Sub-GHz, GUI, Archive, Bad USB) | [needs HAL work] | Both trees have diverged (100+ differing files in NFC and Sub-GHz). Cherry-pick individual features, don't sync wholesale. |
+| `system/sim800`, Archive `Phone` tab use, JS `serial` module, UART JS examples | [needs HAL work] | The port has no `furi_hal_serial` implementation. On the T-Embed CC1101 the only UART header (GPIO 43/44) doubles as the NRF24 CE/CSN lines and is only free in the external-UART build profile. |
+| `services/gps`, `services/network`, `example_gps`, `example_network` | [needs HAL work] | New Unleashed services; GPS needs the same UART, `network` would map onto ESP32 WiFi. |
+| Desktop, Loader, most of GUI | [needs HAL work] | Momentum-based in this port (27/80, 1/13 and 31/101 files match any Unleashed version). Merged wholesale they would wipe out the port's Momentum features; Unleashed APIs are brought over one at a time as merged code needs them (e.g. the `loading` view). |
+| Sub-GHz receive-history locking (Unleashed #1240) | [needs HAL work] | Only 7 of 11 hunks apply to the port's receiver scene; a half-applied locking change could deadlock, so it was left out. |
+| KeeLoq half-rate (`KL HR`) decoder changes | [blocked] | Rolling-code decoder that relies on the encrypted manufacturer keystore, which this port can't decrypt. |
+| Texkom on the FatalCore (ST25R3916) board | [needs HAL work] | Its HAL tech table has no Texkom entry yet; the scanner skips Texkom, so it's never selected. The PN532 boards can't do Texkom at all. |
 
 ### Already present in the port in its own form
 
@@ -167,7 +193,6 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
 |---|---|
 | Desktop Quick Settings (brightness / volume / vibro from the lock menu) | Lock screen style "Momentum" (Control Center grid with sliders) |
 | Sub-GHz radio and signal settings, Add Manually, frequency analyzer (moved to plugins in Unleashed) | Built-in scenes `radio_settings`, `signal_settings`, `set_type`, frequency analyzer |
-| Sub-GHz RAW editor | `applications_user/subghz_raw_edit` |
 | Bad USB keyboard layouts | `sdcard/badusb/assets/layouts` with the port's own loader (Unleashed only moved the code into `ducky_layout.c`) |
 
 ## Porting more later
