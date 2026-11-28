@@ -536,7 +536,7 @@ static const char* const loader_menu_menu_style_text[MenuStyleCount] = {
     "MNTM",
     "CoverFlow",
     "Grid",
-    "Macintosh",
+    "Mac",
     "3D",
 };
 

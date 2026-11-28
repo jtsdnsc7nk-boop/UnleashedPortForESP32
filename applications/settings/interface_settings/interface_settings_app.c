@@ -86,7 +86,7 @@ static const char* const menu_style_text[MenuStyleCount] = {
     "MNTM",
     "CoverFlow",
     "Grid",
-    "Macintosh",
+    "Mac",
     "3D",
 };
 

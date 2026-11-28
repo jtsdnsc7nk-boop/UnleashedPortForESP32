@@ -82,6 +82,28 @@ are in `C:\fz\out\device_test_2026-11-28\` (outside the repo), numbered as below
 | NFC app | **Pass** (app opens) | Read / Clone / Extract MFC Keys / Saved menu. (14) |
 | NFC parsers SZPPK, SK, SEVPPK | **Untested** | They need the matching Russian regional transit cards. None was available. The `.fal` files are on the SD card. |
 
+### Second round (commit `eaef422`), tested 2026-11-28
+
+Flashed over USB with all hashes verified. The SD files were copied with a card
+reader and every branch-touched SD file was compared byte for byte (67 files: 38
+copied, 29 already correct). `infrared/assets/tv.ir` on the card did not match
+and was replaced, most likely damage from the earlier qFlipper upload. The
+screen was checked through qFlipper's stream.
+
+| Check | Result | Notes |
+|---|---|---|
+| Boot on new firmware | **Pass** | qFlipper connects and reports firmware 1.4.3. |
+| Menu style Grid | **Pass** | 5×3 icon grid with name and `n/12` counter. Right steps one item (1→2), Down moves one row (2→7), Down again goes to the last row (Settings 12/12). OK opens the item. |
+| Menu style Macintosh | **Pass** | Mac OS window titled with the device name, with labelled icons and a scrollbar. Right, Down, Left wrap-around to Settings, and scrolling all work. The settings label "Macintosh" was cut off ("<intosh"), so it's now "Mac" (built, not yet flashed). |
+| Menu style 3D | **Pass** | Rotating carousel that animates between items, with the label under the selected icon. Left wraps to Settings. The tester's menu style was set back to List afterwards. |
+| New dolphin animations | **On card, not observed** | Files verified on the card. The desktop picks animations at random by level, so they weren't forced on screen. |
+| IR universal save | **Untested on device** | Needs a universal remote to start transmitting before it can be paused, and nothing was transmitted in this test. |
+| Bambu parser | **Untested** | Needs a Bambu Lab spool tag. |
+
+After the card swap, qFlipper's device page shows "Databases: missing" where it
+showed "installed" before. The card's `Manifest` file wasn't touched, so this is
+noted here but not yet explained.
+
 ### Bugs found: RPC storage writes (qFlipper upload)
 
 The new SD files were uploaded through qFlipper's file manager. Two problems
