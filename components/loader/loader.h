@@ -48,6 +48,7 @@ void loader_show_settings(Loader* instance);
 FuriPubSub* loader_get_pubsub(Loader* instance);
 
 typedef enum {
+    LoaderDeferredLaunchFlagNone = 0, /* Unleashed name for "no flags" */
     LoaderDeferredLaunchFlagGui = (1 << 0),
 } LoaderDeferredLaunchFlag;
 

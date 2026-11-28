@@ -86,6 +86,20 @@ typedef void (*SubGhzGetStringBrief)(void* decoder, FuriString* output);
 struct SubGhzBlockGeneric;
 typedef struct SubGhzBlockGeneric* (*SubGhzGetGeneric)(void* context);
 
+typedef enum {
+    SubGhzProtocolTypeUnknown = 0,
+    SubGhzProtocolTypeStatic,
+    SubGhzProtocolTypeDynamic,
+    SubGhzProtocolTypeRAW,
+    SubGhzProtocolWeatherStation,
+    SubGhzProtocolCustom,
+    SubGhzProtocolTypeBinRAW,
+    SubGhzProtocolTypeTpms,
+} SubGhzProtocolType;
+
+/** Type of the signal just decoded (Unleashed). Optional; the protocol's declared type is used without it. */
+typedef SubGhzProtocolType (*SubGhzGetType)(void* decoder);
+
 // Encoder specific
 typedef void (*SubGhzEncoderStop)(void* encoder);
 typedef LevelDuration (*SubGhzEncoderYield)(void* context);
@@ -105,6 +119,7 @@ typedef struct {
 
     SubGhzGetHashDataLong get_hash_data_long;
     SubGhzGetStringBrief get_string_brief;
+    SubGhzGetType get_type; // optional (Unleashed), see SubGhzGetType
 } SubGhzProtocolDecoder;
 
 typedef struct {
@@ -115,17 +130,6 @@ typedef struct {
     SubGhzEncoderStop stop;
     SubGhzEncoderYield yield;
 } SubGhzProtocolEncoder;
-
-typedef enum {
-    SubGhzProtocolTypeUnknown = 0,
-    SubGhzProtocolTypeStatic,
-    SubGhzProtocolTypeDynamic,
-    SubGhzProtocolTypeRAW,
-    SubGhzProtocolWeatherStation,
-    SubGhzProtocolCustom,
-    SubGhzProtocolTypeBinRAW,
-    SubGhzProtocolTypeTpms,
-} SubGhzProtocolType;
 
 typedef enum {
     SubGhzProtocolFlag_RAW = (1 << 0),

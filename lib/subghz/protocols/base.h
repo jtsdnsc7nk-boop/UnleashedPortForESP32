@@ -90,6 +90,9 @@ struct SubGhzProtocolEncoderBase {
     // Callback section
 };
 
+/** Type of the signal just decoded (Unleashed). */
+SubGhzProtocolType subghz_protocol_decoder_base_get_type(SubGhzProtocolDecoderBase* decoder_base);
+
 #ifdef __cplusplus
 }
 #endif
