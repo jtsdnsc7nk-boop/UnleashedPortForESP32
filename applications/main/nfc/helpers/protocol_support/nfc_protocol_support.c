@@ -122,6 +122,7 @@ const char* nfc_protocol_support_plugin_names[NfcProtocolNum] = {
     [NfcProtocolNtag4xx] = "ntag4xx",
     [NfcProtocolType4Tag] = "type_4_tag",
     [NfcProtocolEmv] = "emv",
+    [NfcProtocolTexkom] = "texkom",
     /* Add new protocol support plugin names here */
 };
 
@@ -141,6 +142,7 @@ extern const NfcProtocolSupportBase nfc_protocol_support_st25tb;
 extern const NfcProtocolSupportBase nfc_protocol_support_ntag4xx;
 extern const NfcProtocolSupportBase nfc_protocol_support_type_4_tag;
 extern const NfcProtocolSupportBase nfc_protocol_support_emv;
+extern const NfcProtocolSupportBase nfc_protocol_support_texkom;
 
 static const NfcProtocolSupportBase* const nfc_protocol_support_static[NfcProtocolNum] = {
     [NfcProtocolIso14443_3a] = &nfc_protocol_support_iso14443_3a,
@@ -158,6 +160,7 @@ static const NfcProtocolSupportBase* const nfc_protocol_support_static[NfcProtoc
     [NfcProtocolNtag4xx] = &nfc_protocol_support_ntag4xx,
     [NfcProtocolType4Tag] = &nfc_protocol_support_type_4_tag,
     [NfcProtocolEmv] = &nfc_protocol_support_emv,
+    [NfcProtocolTexkom] = &nfc_protocol_support_texkom,
 };
 
 void nfc_protocol_support_alloc(NfcProtocol protocol, void* context) {
@@ -208,6 +211,81 @@ static const NfcProtocolSupportBase*
     return instance->protocol_support->base;
 }
 
+/* Unleashed: protocol-specific "extra" scenes (dictionary attacks, key lists, MIFARE Plus info,
+ * ...) live in each protocol's support base and are dispatched by index. Upstream loads the
+ * support from a plugin and guards against unloading it mid-call; this port links every
+ * protocol's support statically, so there is nothing to unload and no call-depth guard. */
+static void nfc_protocol_support_on_enter_missing_scene(NfcApp* instance) {
+    widget_reset(instance->widget);
+    widget_add_icon_element(instance->widget, 83, 22, &I_WarningDolphinFlip_45x42);
+    widget_add_string_element(
+        instance->widget, 3, 4, AlignLeft, AlignTop, FontPrimary, "Scene Missing");
+    widget_add_string_multiline_element(
+        instance->widget,
+        4,
+        17,
+        AlignLeft,
+        AlignTop,
+        FontSecondary,
+        "This protocol has\nno handler for\nthis screen.");
+    notification_message(instance->notifications, &sequence_error);
+    view_dispatcher_switch_to_view(instance->view_dispatcher, NfcViewWidget);
+}
+
+static const NfcProtocolSupportExtraScene*
+    nfc_protocol_support_extra_scene(NfcApp* instance, NfcProtocol protocol, size_t index) {
+    if(instance->protocol_support == NULL) return NULL;
+    if(instance->protocol_support->protocol != protocol) return NULL;
+
+    const NfcProtocolSupportBase* base = instance->protocol_support->base;
+    if(base->extra_scenes == NULL || index >= base->extra_scenes_count) return NULL;
+
+    return &base->extra_scenes[index];
+}
+
+void nfc_protocol_support_extra_on_enter(NfcProtocol protocol, size_t index, void* context) {
+    furi_assert(context);
+    NfcApp* instance = context;
+
+    nfc_protocol_support_get(protocol, instance);
+    const NfcProtocolSupportExtraScene* scene =
+        nfc_protocol_support_extra_scene(instance, protocol, index);
+
+    if(scene == NULL || scene->on_enter == NULL) {
+        FURI_LOG_E(TAG, "No extra scene %u for protocol %u", (unsigned)index, (unsigned)protocol);
+        nfc_protocol_support_on_enter_missing_scene(instance);
+        return;
+    }
+    scene->on_enter(instance);
+}
+
+bool nfc_protocol_support_extra_on_event(
+    NfcProtocol protocol,
+    size_t index,
+    void* context,
+    SceneManagerEvent event) {
+    furi_assert(context);
+    NfcApp* instance = context;
+
+    const NfcProtocolSupportExtraScene* scene =
+        nfc_protocol_support_extra_scene(instance, protocol, index);
+    if(scene == NULL || scene->on_event == NULL) return false;
+    return scene->on_event(instance, event);
+}
+
+void nfc_protocol_support_extra_on_exit(NfcProtocol protocol, size_t index, void* context) {
+    furi_assert(context);
+    NfcApp* instance = context;
+
+    const NfcProtocolSupportExtraScene* scene =
+        nfc_protocol_support_extra_scene(instance, protocol, index);
+    if(scene == NULL) {
+        widget_reset(instance->widget);
+        return;
+    }
+    if(scene->on_exit) scene->on_exit(instance);
+}
+
 // Interface functions
 void nfc_protocol_support_on_enter(NfcProtocolSupportScene scene, void* context) {
     furi_assert(scene < NfcProtocolSupportSceneCount);
@@ -243,7 +321,10 @@ bool nfc_protocol_support_has_feature(
     furi_assert(context);
 
     NfcApp* instance = context;
-    return nfc_protocol_support_get(protocol, instance)->features & feature;
+    const NfcProtocolSupportBase* base = nfc_protocol_support_get(protocol, instance);
+    /* Unleashed: a protocol may vary its features per loaded card (e.g. MIFARE Plus SL1 vs SL3) */
+    const uint32_t features = base->get_features ? base->get_features(instance) : base->features;
+    return features & feature;
 }
 
 // Common scene handlers

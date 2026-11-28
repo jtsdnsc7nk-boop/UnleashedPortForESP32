@@ -72,6 +72,9 @@ typedef void (*NfcScannerStateHandler)(NfcScanner* instance);
 void nfc_scanner_state_handler_idle(NfcScanner* instance) {
     for(size_t i = 0; i < NfcProtocolNum; i++) {
         NfcProtocol parent_protocol = nfc_protocol_get_parent(i);
+        /* ESP32 port: the PN532 has no Texkom mode (furi_hal_nfc_set_mode refuses it), so don't
+         * spend a scan step on it. */
+        if(i == NfcProtocolTexkom) continue;
         if(parent_protocol == NfcProtocolInvalid) {
             instance->base_protocols[instance->base_protocols_num] = i;
             instance->base_protocols_num++;
@@ -173,7 +176,10 @@ static void nfc_scanner_filter_detected_protocols(NfcScanner* instance) {
     }
 
     instance->detected_protocols_num = filtered_protocols_num;
-    memcpy(instance->detected_protocols, filtered_protocols, filtered_protocols_num);
+    memcpy(
+        instance->detected_protocols,
+        filtered_protocols,
+        filtered_protocols_num * sizeof(NfcProtocol));
 }
 
 void nfc_scanner_state_handler_complete(NfcScanner* instance) {

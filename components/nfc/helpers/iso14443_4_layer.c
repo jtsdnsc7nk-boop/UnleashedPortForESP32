@@ -67,7 +67,7 @@
 #define ISO14443_4_LAYER_NAD_NOT_SET       ((uint8_t) - 2)
 
 #define ISO14443_4_BLOCK_PPS_IS_START(pps) \
-    ((pps & ISO14443_4_BLOCK_PPS_START_MASK) == ISO14443_4_BLOCK_PPS_START)
+    (((pps) & ISO14443_4_BLOCK_PPS_START_MASK) == ISO14443_4_BLOCK_PPS_START)
 
 struct Iso14443_4Layer {
     uint8_t pcb;
@@ -172,7 +172,10 @@ bool iso14443_4_layer_decode_response(
                 bit_buffer_copy_right(output_data, block_data, 1);
         } else {
             if(!bit_buffer_starts_with_byte(block_data, instance->pcb_prev)) break;
-            bit_buffer_copy_right(output_data, block_data, 1);
+            // Fix for some EMV cards with strange response
+            if(bit_buffer_get_size_bytes(block_data) > 1) {
+                bit_buffer_copy_right(output_data, block_data, 1);
+            }
             ret = true;
         }
     } while(false);
@@ -292,6 +295,13 @@ Iso14443_4LayerResult iso14443_4_layer_decode_command(
                 return Iso14443_4LayerResultSkip;
             }
             instance->nad = bit_buffer_get_byte(input_data, prologue_len++);
+        }
+        // A degenerate I-block with no INF field (total size <= its prologue) would make
+        // bit_buffer_copy_right copy from an empty range and furi_check-crash (bit_buffer.c). Some
+        // readers emit such empty I-blocks -- e.g. a reader that has desynced during an R(NAK)
+        // retransmission storm -- so skip them like the other malformed cases instead of asserting.
+        if(bit_buffer_get_size_bytes(input_data) <= prologue_len) {
+            return Iso14443_4LayerResultSkip;
         }
         bit_buffer_copy_right(block_data, input_data, prologue_len);
         iso14443_4_layer_update_pcb(instance, false);

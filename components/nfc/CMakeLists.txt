@@ -8,6 +8,7 @@ idf_component_register(
         "helpers/nfc_data_generator.c"
         "helpers/nfc_util.c"
         "helpers/nxp_native_command.c"
+        "helpers/one_wire/maxim_crc.c"
         "nfc.c"
         "nfc_device.c"
         "nfc_device_i.c"
@@ -59,10 +60,14 @@ idf_component_register(
         "protocols/mf_desfire/mf_desfire_poller.c"
         "protocols/mf_desfire/mf_desfire_poller_i.c"
         "protocols/mf_plus/mf_plus.c"
+        "protocols/mf_plus/mf_plus_crypto.c"
+        "protocols/mf_plus/mf_plus_listener.c"
+        "protocols/mf_plus/mf_plus_listener_i.c"
         "protocols/mf_plus/mf_plus_i.c"
         "protocols/mf_plus/mf_plus_poller.c"
         "protocols/mf_plus/mf_plus_poller_i.c"
         "protocols/mf_ultralight/mf_ultralight.c"
+        "protocols/mf_ultralight/mf_ultralight_aes_crypto.c"
         "protocols/mf_ultralight/mf_ultralight_listener.c"
         "protocols/mf_ultralight/mf_ultralight_listener_i.c"
         "protocols/mf_ultralight/mf_ultralight_poller.c"
@@ -92,6 +97,9 @@ idf_component_register(
         "protocols/type_4_tag/type_4_tag_listener_i.c"
         "protocols/type_4_tag/type_4_tag_poller.c"
         "protocols/type_4_tag/type_4_tag_poller_i.c"
+        "protocols/texkom/texkom.c"
+        "protocols/texkom/texkom_listener.c"
+        "protocols/texkom/texkom_poller.c"
     INCLUDE_DIRS
         "."
         ".."
@@ -112,6 +120,7 @@ idf_component_register(
         "protocols/slix"
         "protocols/st25tb"
         "protocols/type_4_tag"
+        "protocols/texkom"
     REQUIRES furi furi_hal toolbox mlib flipper_format storage bit_lib
     PRIV_REQUIRES mbedtls
 )

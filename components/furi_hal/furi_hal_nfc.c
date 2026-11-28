@@ -473,6 +473,11 @@ FuriHalNfcError furi_hal_nfc_set_mode(FuriHalNfcMode mode, FuriHalNfcTech tech) 
     /* Any poller start cancels a pending Type-4 NDEF emulation arm so a
      * subsequent card read is never hijacked by the emulation path. */
     if(mode == FuriHalNfcModePoller) emu_ndef_len = 0;
+    /* Texkom needs raw ST25R3916 framing that the PN532 cannot produce. */
+    if(tech == FuriHalNfcTechTexkom) {
+        FURI_LOG_D(TAG, "Texkom not supported by PN532 hardware");
+        return FuriHalNfcErrorCommunication;
+    }
     bool tech_changed = (tech != nfc_current_tech);
     nfc_current_mode = mode;
     nfc_current_tech = tech;

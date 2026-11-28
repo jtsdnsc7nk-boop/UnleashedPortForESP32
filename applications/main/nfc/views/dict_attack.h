@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 #include <gui/view.h>
-#include <nfc/protocols/mf_classic/mf_classic_poller.h>
+#include <protocols/mf_classic/mf_classic_poller.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,6 +11,7 @@ extern "C" {
 typedef enum {
     DictAttackTypeMfClassic,
     DictAttackTypeMfUltralightC,
+    DictAttackTypeMfUltralightAES,
 } DictAttackType;
 
 typedef struct DictAttack DictAttack;

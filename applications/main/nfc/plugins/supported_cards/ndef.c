@@ -17,10 +17,10 @@
 #include "nfc_supported_card_plugin.h"
 #include <flipper_application.h>
 
-#include <nfc/protocols/mf_ultralight/mf_ultralight.h>
-#include <nfc/protocols/mf_classic/mf_classic.h>
-#include <nfc/protocols/slix/slix.h>
-#include <nfc/protocols/type_4_tag/type_4_tag.h>
+#include <protocols/mf_ultralight/mf_ultralight.h>
+#include <protocols/mf_classic/mf_classic.h>
+#include <protocols/slix/slix.h>
+#include <protocols/type_4_tag/type_4_tag.h>
 
 #include <bit_lib.h>
 #include <toolbox/pretty_format.h>
@@ -130,9 +130,13 @@ static const char* ndef_uri_prepends[] = {
 
 // ---=== card memory layout abstraction ===---
 
+// SmartPoster records nest NDEF messages, cap the recursion to bound stack usage
+#define NDEF_SMART_POSTER_MAX_DEPTH (8)
+
 // Shared context and state, read above
 typedef struct {
     FuriString* output;
+    uint8_t smart_poster_depth;
 #if NDEF_PROTO == NDEF_PROTO_RAW
     struct {
         const uint8_t* data;
@@ -617,8 +621,15 @@ bool ndef_parse_record(
     switch(tnf) {
     case NdefTnfWellKnownType:
         if(strncmp("Sp", type, type_len) == 0) {
+            if(ndef->smart_poster_depth >= NDEF_SMART_POSTER_MAX_DEPTH) {
+                furi_string_cat(ndef->output, "SmartPoster\nNesting too deep\n\n");
+                return false;
+            }
             furi_string_cat(ndef->output, "SmartPoster\nContained records below\n\n");
-            return ndef_parse_message(ndef, pos, len, 0, true);
+            ndef->smart_poster_depth++;
+            bool parsed = ndef_parse_message(ndef, pos, len, 0, true);
+            ndef->smart_poster_depth--;
+            return parsed;
         } else if(strncmp("U", type, type_len) == 0) {
             return ndef_parse_uri(ndef, pos, len);
         } else if(strncmp("T", type, type_len) == 0) {
@@ -829,7 +840,8 @@ static bool ndef_ul_parse(const NfcDevice* device, FuriString* parsed_data) {
     const MfUltralightData* data = nfc_device_get_data(device, NfcProtocolMfUltralight);
 
     // Check card type can contain NDEF
-    if(data->type != MfUltralightTypeNTAG203 && data->type != MfUltralightTypeNTAG213 &&
+    if(data->type != MfUltralightTypeNTAG203 && data->type != MfUltralightTypeNTAG210 &&
+       data->type != MfUltralightTypeNTAG212 && data->type != MfUltralightTypeNTAG213 &&
        data->type != MfUltralightTypeNTAG215 && data->type != MfUltralightTypeNTAG216 &&
        data->type != MfUltralightTypeNTAGI2C1K && data->type != MfUltralightTypeNTAGI2C2K &&
        data->type != MfUltralightTypeNTAGI2CPlus1K &&
@@ -896,7 +908,7 @@ static bool ndef_mfc_parse(const NfcDevice* device, FuriString* parsed_data) {
 
     // Check card type can contain NDEF
     if(data->type != MfClassicType1k && data->type != MfClassicType4k &&
-       data->type != MfClassicTypeMini) {
+       data->type != MfClassicTypeMini && data->type != MfClassicType2k) {
         return false;
     }
 

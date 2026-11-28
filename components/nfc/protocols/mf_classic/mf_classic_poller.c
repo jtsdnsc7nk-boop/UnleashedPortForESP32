@@ -103,6 +103,19 @@ static NfcCommand mf_classic_poller_handle_data_update(MfClassicPoller* instance
     return instance->callback(instance->general_event, instance->context);
 }
 
+// Sized by the poller's own sector count, not the loaded data's type as mf_classic_is_card_read()
+// does: the two diverge when the app hands over a dump of a different type than the card detected,
+// and the key counter below stops at the smaller of them, so this can only fail to report a
+// complete card, never report one early.
+static bool mf_classic_poller_is_card_read(MfClassicPoller* instance) {
+    uint8_t sectors_read = 0;
+    uint8_t keys_found = 0;
+    mf_classic_get_read_sectors_and_keys(instance->data, &sectors_read, &keys_found);
+
+    return (sectors_read == instance->sectors_total) &&
+           (keys_found == instance->sectors_total * 2);
+}
+
 static void mf_classic_poller_check_key_b_is_readable(
     MfClassicPoller* instance,
     uint8_t block_num,
@@ -120,6 +133,77 @@ static void mf_classic_poller_check_key_b_is_readable(
     } while(false);
 }
 
+// A Classic 1K and a MIFARE Plus 2K SL1 share SAK 0x08 + ATQA 0x0004; only the ISO14443-4 ATS
+// separates them (a Plus answers RATS, a 1K never does). Plus SE and any forged/absent ATS ("Perfect
+// CUID" magic) match nothing here, so they stay 1K. This is the Plus S/X 2K historical-byte pair
+// (the mf_plus poller uses nibble matching, see mf_plus_type_from_ats); kept local so the Classic
+// poller stays off the mf_plus stack.
+static const uint8_t mf_classic_plus_2k_sl1_ats_tk[][7] = {
+    {0xC1, 0x05, 0x2F, 0x2F, 0x00, 0x35, 0xC7}, // Mifare Plus S 2K
+    {0xC1, 0x05, 0x2F, 0x2F, 0x01, 0xBC, 0xD6}, // Mifare Plus X 2K (EV1/EV2 share this ATS)
+};
+
+// RATS (Request for Answer To Select). Param byte: FSDI = 8 (256-byte frame), CID = 0. FWT is the
+// ISO14443-4 default for ATS (= ISO14443_4A_POLLER_ATS_FWT_FC; copied to avoid the 4a dependency).
+#define MF_CLASSIC_RATS_CMD    (0xE0)
+#define MF_CLASSIC_RATS_PARAM  (0x80)
+#define MF_CLASSIC_RATS_FWT_FC (40000)
+
+// ATS T0 optional interface-byte presence bits (ISO14443-4).
+#define MF_CLASSIC_ATS_T0_TA1 (1U << 4)
+#define MF_CLASSIC_ATS_T0_TB1 (1U << 5)
+#define MF_CLASSIC_ATS_T0_TC1 (1U << 6)
+
+// Do the historical bytes of an ATS (CRC already trimmed by the caller) identify a MIFARE Plus 2K
+// SL1? Bounds-safe against a lying/short/oversized TL.
+static bool mf_classic_ats_is_plus_2k_sl1(const uint8_t* ats, size_t ats_size) {
+    if(ats_size < 2) return false;
+
+    // TL counts the ATS bytes up to (not including) the CRC; clamp to what we actually received.
+    size_t tl = ats[0];
+    if(tl > ats_size) tl = ats_size;
+
+    // Skip TL, T0 and the optional interface bytes to reach the historical bytes T1..Tk.
+    size_t offset = 2;
+    const uint8_t t0 = ats[1];
+    if(t0 & MF_CLASSIC_ATS_T0_TA1) offset++;
+    if(t0 & MF_CLASSIC_ATS_T0_TB1) offset++;
+    if(t0 & MF_CLASSIC_ATS_T0_TC1) offset++;
+    if(offset > tl) return false;
+
+    const size_t tk_len = sizeof(mf_classic_plus_2k_sl1_ats_tk[0]);
+    if(tl - offset != tk_len) return false;
+    for(size_t i = 0; i < COUNT_OF(mf_classic_plus_2k_sl1_ats_tk); i++) {
+        if(memcmp(&ats[offset], mf_classic_plus_2k_sl1_ats_tk[i], tk_len) == 0) return true;
+    }
+    return false;
+}
+
+// Send RATS and classify the ATS. Leaving the card in ISO14443-4 afterwards is safe: DetectType
+// returns NfcCommandReset, which power-cycles the field and re-activates the card before the next
+// poller phase.
+static bool mf_classic_poller_is_plus_2k_sl1(MfClassicPoller* instance) {
+    bit_buffer_reset(instance->tx_plain_buffer);
+    bit_buffer_append_byte(instance->tx_plain_buffer, MF_CLASSIC_RATS_CMD);
+    bit_buffer_append_byte(instance->tx_plain_buffer, MF_CLASSIC_RATS_PARAM);
+
+    Iso14443_3aError error = iso14443_3a_poller_send_standard_frame(
+        instance->iso14443_3a_poller,
+        instance->tx_plain_buffer,
+        instance->rx_plain_buffer,
+        MF_CLASSIC_RATS_FWT_FC);
+    if(error != Iso14443_3aErrorNone) return false; // no ATS -> not a Plus
+
+    const size_t ats_size = bit_buffer_get_size_bytes(instance->rx_plain_buffer);
+    if(mf_classic_ats_is_plus_2k_sl1(bit_buffer_get_data(instance->rx_plain_buffer), ats_size)) {
+        return true;
+    }
+
+    // Answered RATS but ATS isn't a known Plus 2K sig (Plus SE, SL0/SL3, variant, or clone); stay 1K.
+    FURI_LOG_D(TAG, "RATS answered but ATS not Plus 2K (%u B); staying 1K", (unsigned)ats_size);
+    return false;
+}
+
 NfcCommand mf_classic_poller_handler_detect_type(MfClassicPoller* instance) {
     NfcCommand command = NfcCommandReset;
 
@@ -131,10 +215,11 @@ NfcCommand mf_classic_poller_handler_detect_type(MfClassicPoller* instance) {
      * so the AUTH probe always fails on this hardware.
      *
      * SAK is unambiguous for the MIFARE Classic family:
-     *   0x08 → Classic 1K           0x09 → Mini
-     *   0x18 → Classic 4K           0x88 → Classic 1K (Infineon SLE66)
-     *   0x98 → Classic Pro 4K       0x28 → Classic 1K (emulated)
-     *   0x38 → Classic 4K (emulated)
+     *   0x08 -> Classic 1K (or MIFARE Plus 2K SL1, told apart by its ATS)
+     *   0x09 -> Mini                0x18 -> Classic 4K
+     *   0x88 -> Classic 1K (Infineon SLE66)
+     *   0x98 -> Classic Pro 4K      0x28 -> Classic 1K (emulated)
+     *   0x38 -> Classic 4K (emulated)
      */
     iso14443_3a_copy(
         instance->data->iso14443_3a_data,
@@ -153,6 +238,13 @@ NfcCommand mf_classic_poller_handler_detect_type(MfClassicPoller* instance) {
         FURI_LOG_D(TAG, "4K detected by SAK=%02X", sak);
         break;
     case 0x08:
+        /* Unleashed: SAK 0x08 is also MIFARE Plus 2K SL1; only a matching ATS promotes to 2K. */
+        if(mf_classic_poller_is_plus_2k_sl1(instance)) {
+            instance->data->type = MfClassicType2k;
+            FURI_LOG_D(TAG, "Plus 2K SL1 detected (SAK 08 + ATS)");
+            break;
+        }
+        /* fallthrough */
     case 0x28:
     case 0x88:
     default:
@@ -713,6 +805,15 @@ NfcCommand mf_classic_poller_handler_request_key(MfClassicPoller* instance) {
     NfcCommand command = NfcCommandContinue;
     MfClassicPollerDictAttackContext* dict_attack_ctx = &instance->mode_ctx.dict_attack_ctx;
 
+    // Key reuse fills sectors ahead of the cursor, so the card can be complete while the pass is
+    // still on sector 0. Checked here because answering a request is what costs the app a
+    // dictionary scan, and every continuing transition comes through this state.
+    if(mf_classic_poller_is_card_read(instance)) {
+        FURI_LOG_D(TAG, "Card complete, ending the dictionary pass");
+        instance->state = MfClassicPollerStateSuccess;
+        return command;
+    }
+
     instance->mfc_event.type = MfClassicPollerEventTypeRequestKey;
     command = instance->callback(instance->general_event, instance->context);
     if(instance->mfc_event_data.key_request_data.key_provided) {
@@ -739,9 +840,11 @@ NfcCommand mf_classic_poller_handler_auth_a(MfClassicPoller* instance) {
 
     if(mf_classic_is_key_found(
            instance->data, dict_attack_ctx->current_sector, MfClassicKeyTypeA)) {
-        // In CUID mode, skip directly to RequestKey since we test keys by specific type
+        // A CUID key index maps to exactly one (sector, key type), so once that key is known the
+        // remaining candidates under this index can only land here again -- advance the index
+        // instead of walking them to EOF.
         if(dict_attack_ctx->mode == MfClassicPollerModeDictAttackCUID) {
-            instance->state = MfClassicPollerStateRequestKey;
+            instance->state = MfClassicPollerStateNextSector;
         } else {
             instance->state = MfClassicPollerStateAuthKeyB;
         }
@@ -783,9 +886,10 @@ NfcCommand mf_classic_poller_handler_auth_b(MfClassicPoller* instance) {
 
     if(mf_classic_is_key_found(
            instance->data, dict_attack_ctx->current_sector, MfClassicKeyTypeB)) {
-        // In CUID mode, just request next key since we iterate by key_idx
+        // Same as auth A: this key index is done, so move to the next one rather than draining
+        // its remaining candidates.
         if(dict_attack_ctx->mode == MfClassicPollerModeDictAttackCUID) {
-            instance->state = MfClassicPollerStateRequestKey;
+            instance->state = MfClassicPollerStateNextSector;
         } else if(mf_classic_is_key_found(
                       instance->data, dict_attack_ctx->current_sector, MfClassicKeyTypeA)) {
             instance->state = MfClassicPollerStateNextSector;
@@ -824,6 +928,22 @@ NfcCommand mf_classic_poller_handler_next_sector(MfClassicPoller* instance) {
     NfcCommand command = NfcCommandContinue;
     MfClassicPollerDictAttackContext* dict_attack_ctx = &instance->mode_ctx.dict_attack_ctx;
 
+    // In CUID mode the NFC app owns the cursor: it advances key_idx and derives the sector from
+    // it, so the sector only moves every second index (A then B). Bumping current_sector here and
+    // testing it before the callback ends the run one index early, losing the final key B.
+    if(dict_attack_ctx->mode == MfClassicPollerModeDictAttackCUID) {
+        instance->mfc_event.type = MfClassicPollerEventTypeNextSector;
+        instance->mfc_event_data.next_sector_data.current_sector = dict_attack_ctx->current_sector;
+        command = instance->callback(instance->general_event, instance->context);
+
+        dict_attack_ctx->current_sector = instance->mfc_event_data.next_sector_data.current_sector;
+        instance->state = (dict_attack_ctx->current_sector >= instance->sectors_total) ?
+                              MfClassicPollerStateSuccess :
+                              MfClassicPollerStateRequestKey;
+
+        return command;
+    }
+
     dict_attack_ctx->current_sector++;
 
     if(dict_attack_ctx->current_sector == instance->sectors_total) {
@@ -832,12 +952,6 @@ NfcCommand mf_classic_poller_handler_next_sector(MfClassicPoller* instance) {
         instance->mfc_event.type = MfClassicPollerEventTypeNextSector;
         instance->mfc_event_data.next_sector_data.current_sector = dict_attack_ctx->current_sector;
         command = instance->callback(instance->general_event, instance->context);
-
-        // In CUID mode, NFC app manages sector based on key_idx - read it back
-        if(dict_attack_ctx->mode == MfClassicPollerModeDictAttackCUID) {
-            dict_attack_ctx->current_sector =
-                instance->mfc_event_data.next_sector_data.current_sector;
-        }
 
         instance->state = MfClassicPollerStateRequestKey;
     }
@@ -1371,6 +1485,7 @@ NfcCommand mf_classic_poller_handler_nested_calibrate(MfClassicPoller* instance)
     instance->state = MfClassicPollerStateNestedController;
 
     mf_classic_poller_halt(instance);
+#ifndef LOGS_RELEASE_BUILD
     uint16_t d_dist = dict_attack_ctx->d_max - dict_attack_ctx->d_min;
     FURI_LOG_D(
         TAG,
@@ -1378,7 +1493,7 @@ NfcCommand mf_classic_poller_handler_nested_calibrate(MfClassicPoller* instance)
         dict_attack_ctx->d_min,
         dict_attack_ctx->d_max,
         ((d_dist >= 3) && (d_dist <= 6)) ? "true" : "false");
-
+#endif
     return command;
 }
 
@@ -1899,6 +2014,13 @@ NfcCommand mf_classic_poller_handler_nested_controller(MfClassicPoller* instance
 
     bool initial_dict_attack_iter = false;
     if(dict_attack_ctx->nested_phase == MfClassicNestedPhaseNone) {
+        // Guarded at the entry rather than at each of the three callers that route here: nested has
+        // nothing to recover on a card the dictionary pass already completed.
+        if(mf_classic_poller_is_card_read(instance)) {
+            FURI_LOG_D(TAG, "Card complete, skipping the nested attack");
+            instance->state = MfClassicPollerStateSuccess;
+            return command;
+        }
         dict_attack_ctx->auth_passed = true;
         bool backdoor_present = (dict_attack_ctx->backdoor != MfClassicBackdoorNone);
         if(!(backdoor_present)) {
