@@ -1,0 +1,28 @@
+# Remote Analyzer - ported from Unleashed firmware (GPLv3), author @xMasterX.
+# Upstream: github.com/DarkFlippers/unleashed-firmware applications/system/remote_analyzer
+#
+# ESP32 port: upstream splits the frequency analyzer, RAW decoder and About
+# screen into fal_embedded plugins. The ESP32 port's buildFap.sh has no
+# fal_embedded support, so all sources (plugins/ included) are linked into the
+# one .fap and helpers/ra_plugin_loader.c resolves them from a static table.
+App(
+    appid="remote_analyzer",
+    name="Remote Analyzer",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="remote_analyzer_app",
+    requires=[
+        "gui",
+        "storage",
+        "notification",
+        "dialogs",
+    ],
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_icon_assets="icons",
+    fap_icon_assets_symbol="ra",
+    fap_category="Sub-GHz",
+    fap_author="@xMasterX",
+    fap_description="Decode one remote at a time on the CC1101: last signal only, "
+    "plus a frequency analyzer and an offline RAW decoder",
+    fap_version="1.0",
+)
