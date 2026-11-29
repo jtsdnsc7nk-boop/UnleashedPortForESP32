@@ -29,6 +29,7 @@ APPS = [
     "loader",
     "loader_start",
     "namechanger_srv",
+    "expansion_esp32",
     "spoofing_settings",
     "notification_settings",
     "interface_settings",

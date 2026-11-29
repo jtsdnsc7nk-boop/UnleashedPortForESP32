@@ -1,0 +1,10 @@
+# ESP32 port: stand-in for the Flipper expansion-module service. Catalog apps call
+# expansion_disable()/expansion_enable() around their own use of the expansion UART; the
+# T-Embed has no Flipper expansion port, so the record exists and the calls do nothing.
+App(
+    appid="expansion_esp32",
+    apptype=FlipperAppType.STARTUP,
+    entry_point="expansion_esp32_on_system_start",
+    sources=["expansion_esp32.c"],
+    order=100,
+)

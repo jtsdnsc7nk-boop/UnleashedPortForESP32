@@ -183,6 +183,10 @@ extern double floor(double);
 #include <furi_hal_usb_hid_u2f.h>
 #include <gui/modules/button_menu.h>
 #include <nfc/helpers/nfc_data_generator.h>
+/* applications/services/expansion_esp32 (not on this component's include path) */
+typedef struct Expansion Expansion;
+void expansion_enable(Expansion* instance);
+void expansion_disable(Expansion* instance);
 #include "subghz_tx_rx_worker.h"
 #include <signal/infrared_signal.h>
 
@@ -774,6 +778,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x3b2ba133, .address = (uint32_t)subghz_devices_get_by_name }, /* subghz_devices_get_by_name */
     { .hash = 0x3b5cbbaa, .address = (uint32_t)&I_KeyKeyboardSelected_10x11 }, /* I_KeyKeyboardSelected_10x11 */
     { .hash = 0x3b73a123, .address = (uint32_t)&g_wifi_default_wpa_crypto_funcs }, /* g_wifi_default_wpa_crypto_funcs */
+    { .hash = 0x3b9938a0, .address = (uint32_t)expansion_enable }, /* expansion_enable */
     { .hash = 0x3bc4e1b0, .address = (uint32_t)furi_hal_i2c_get_sniffer_pins }, /* furi_hal_i2c_get_sniffer_pins */
     { .hash = 0x3c17396f, .address = (uint32_t)&I_ButtonCenter_7x7 }, /* I_ButtonCenter_7x7 */
     { .hash = 0x3c3a86eb, .address = (uint32_t)widget_reset }, /* widget_reset */
@@ -934,6 +939,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x568eaf4c, .address = (uint32_t)flipper_format_write_header_cstr }, /* flipper_format_write_header_cstr */
     { .hash = 0x573571bf, .address = (uint32_t)file_browser_set_callback }, /* file_browser_set_callback */
     { .hash = 0x575acaf9, .address = (uint32_t)&furi_hal_i2c_handle_external }, /* furi_hal_i2c_handle_external */
+    { .hash = 0x5761482d, .address = (uint32_t)expansion_disable }, /* expansion_disable */
     { .hash = 0x57749c72, .address = (uint32_t)dialog_ex_free }, /* dialog_ex_free */
     { .hash = 0x57b6d918, .address = (uint32_t)wlan_hal_is_connected }, /* wlan_hal_is_connected */
     { .hash = 0x57d1dd5c, .address = (uint32_t)furi_hal_power_check_otg_fault }, /* furi_hal_power_check_otg_fault */
