@@ -10,6 +10,10 @@ components/loader/loader_esp32_pack.c), so apps installed through qUnleashed jus
 usage:
   atp_autoport.py build   <all-the-plugins dir> <out dir> [-j N] [--only appid ...]
   atp_autoport.py missing <out dir>           # firmware symbols the failed apps need
+  atp_autoport.py fetch-catalog <category> <src root>
+      download the app catalog's source bundles for one category (e.g. Bluetooth) into
+      <src root>/apps_source_code/<alias>, ready for "build". Apps without a license file
+      are listed and not unpacked: check their upstream repository first.
 
 Output (<out dir>):
   apps_esp32/<appid>.fap   apps that built clean (copy to /ext/apps_esp32/ on the SD card)
@@ -48,6 +52,8 @@ DENYLIST = {
     "ulcfkey_next": "recovers Ultralight C keys from sniffed nonces",
     "tesla_mod": "opens other people's Tesla charge ports",
     "tesla_mod_esp32_port": "opens other people's Tesla charge ports",
+    "ble_spam_ofw": "floods nearby phones with pairing pop-ups",
+    "magicband_plus_lights": "BLE Spam engine aimed at other people's MagicBands",
 }
 
 
@@ -70,17 +76,28 @@ def find_apps(root):
                 continue
             fam = open(os.path.join(dirpath, "application.fam"), encoding="utf-8",
                        errors="replace").read()
-            # first EXTERNAL App() block
-            for block in re.findall(r"App\((.*?)\n\)", fam, re.S):
+            # EXTERNAL App() blocks; when a folder holds several (hid_ble also defines
+            # hid_usb), prefer the one named after the folder, as the catalog does.
+            found = []
+            blocks = re.findall(r"App\((.*?)\n\)", fam, re.S)
+            for block in blocks:
                 if "FlipperAppType.EXTERNAL" not in block:
                     continue
                 m = re.search(r'appid\s*=\s*"([^"]+)"', block)
                 if not m:
                     continue
-                appid = m.group(1)
                 cat = re.search(r'fap_category\s*=\s*"([^"]+)"', block)
-                apps.setdefault(appid, {"dir": dirpath, "category": cat.group(1) if cat else ""})
-                break
+                found.append((m.group(1), cat.group(1) if cat else "", block))
+            if not found:
+                continue
+            folder = os.path.basename(dirpath)
+            appid, category, block = next((f for f in found if f[0] == folder), found[0])
+            info = {"dir": dirpath, "category": category}
+            if len(blocks) > 1:
+                # buildFap.sh reads the first App() of a manifest; build_one stages a
+                # copy whose manifest holds only this app.
+                info["fam_block"] = block
+            apps.setdefault(appid, info)
     return apps
 
 
@@ -93,6 +110,13 @@ def to_bash_path(p):
 
 def build_one(appid, info, out):
     log_path = os.path.join(out, "logs", appid + ".log")
+    app_dir = info["dir"]
+    if info.get("fam_block"):
+        app_dir = os.path.join(out, "staging", os.path.basename(info["dir"]))
+        shutil.rmtree(app_dir, ignore_errors=True)
+        shutil.copytree(info["dir"], app_dir)
+        with open(os.path.join(app_dir, "application.fam"), "w", encoding="utf-8") as f:
+            f.write("App(" + info["fam_block"] + "\n)\n")
     env_cmd = (
         "export IDF_PATH=/c/Espressif/frameworks/esp-idf-v5.4.1 "
         "PATH=\"/c/fz/.pyshim:/c/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/"
@@ -101,7 +125,7 @@ def build_one(appid, info, out):
         # names (infrared worker/transmit, subghz/types.h, ...), plus fap_compat/ shims for
         # the few apps that spell out full Flipper source paths.
         f"export FAP_EXTRA_INCLUDES=\"{EXTRA_INCLUDES}\"; "
-        f"cd {to_bash_path(PORT)} && ./buildFap.sh {to_bash_path(info['dir'])}"
+        f"cd {to_bash_path(PORT)} && ./buildFap.sh {to_bash_path(app_dir)}"
     )
     try:
         r = subprocess.run([BASH, "-c", env_cmd], capture_output=True, timeout=600)
@@ -242,6 +266,54 @@ def cmd_fix_symbols(out, apply):
     return exportable
 
 
+CATALOG = "https://catalog.flipperzero.one/api/v0"
+LICENSE_NAMES = ("license", "licence", "copying")
+
+
+def cmd_fetch_catalog(category, root):
+    import io
+    import urllib.request
+    import zipfile
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"User-Agent": "esp32-port-autoport"})
+        return urllib.request.urlopen(req, timeout=60).read()
+
+    cats = json.loads(get(f"{CATALOG}/category?limit=100"))
+    cat = next((c for c in cats if c["name"].lower() == category.lower()), None)
+    if not cat:
+        sys.exit("categories: " + ", ".join(c["name"] for c in cats))
+    apps = json.loads(get(f"{CATALOG}/0/application?limit=500&category_id={cat['_id']}"))
+    dest = os.path.join(root, "apps_source_code")
+    os.makedirs(dest, exist_ok=True)
+    unlicensed = []
+    for app in apps:
+        alias = app["alias"]
+        if alias in DENYLIST:
+            print(f"skip {alias}: {DENYLIST[alias]}")
+            continue
+        bundle = zipfile.ZipFile(io.BytesIO(get(
+            f"{CATALOG}/application/version/{app['current_version']['_id']}/bundle")))
+        code = [n for n in bundle.namelist() if n.startswith("code/")]
+        if not any(os.path.basename(n).lower().startswith(LICENSE_NAMES) for n in code):
+            unlicensed.append(alias)
+            continue
+        out = os.path.join(dest, alias)
+        shutil.rmtree(out, ignore_errors=True)
+        for n in code:
+            if n.endswith("/"):
+                continue
+            target = os.path.normpath(os.path.join(out, n[len("code/"):]))
+            if not target.startswith(os.path.normpath(out) + os.sep):
+                continue  # path traversal in the archive
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as f:
+                f.write(bundle.read(n))
+        print(f"fetched {alias}")
+    if unlicensed:
+        print("no license file, not fetched:", " ".join(unlicensed))
+
+
 def cmd_missing(out):
     results = json.load(open(os.path.join(out, "results.json")))
     count = {}
@@ -269,6 +341,8 @@ if __name__ == "__main__":
         cmd_build(args[0], args[1], jobs, only)
     elif mode == "reclassify":
         cmd_reclassify(sys.argv[2], sys.argv[3])
+    elif mode == "fetch-catalog":
+        cmd_fetch_catalog(sys.argv[2], sys.argv[3])
     elif mode == "fix-symbols":
         cmd_fix_symbols(sys.argv[2], "--apply" in sys.argv)
     else:

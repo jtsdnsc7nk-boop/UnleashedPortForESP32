@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "extra_profiles/hid_profile.c"
         "extra_profiles/serial_profile.c"
+        "extra_profiles/serial_service.c"
     INCLUDE_DIRS
         "."
         ".."

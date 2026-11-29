@@ -6,7 +6,24 @@
 #include <ble_serial.h>
 #include <ble_profile/extra_profiles/hid_profile.h>
 #include <ble_profile/extra_profiles/serial_profile.h>
+
+/* serial_service.c: lets FAP-defined serial profiles use ble_svc_serial_*. */
+void ble_svc_serial_set_pending_profile(
+    const FuriHalBleProfileTemplate* profile_template,
+    FuriHalBleProfileParams params);
+BleSerial* ble_svc_serial_take_started(void);
+
+/* Which service backs the current profile, so advertising goes to the right one.
+ * FAPs can bring their own profile templates built on ble_svc_serial_start(). */
+typedef enum {
+    BtProfileKindNone,
+    BtProfileKindHid,
+    BtProfileKindSerial,
+} BtProfileKind;
+static BtProfileKind current_kind = BtProfileKindNone;
 #include <esp_log.h>
+#include <esp_bt.h>
+#include <esp_bt_main.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -105,8 +122,28 @@ static FuriHalBleProfileBase* current_profile = NULL;
 
 void furi_hal_bt_reinit(void) {
     current_profile = NULL;
+    current_kind = BtProfileKindNone;
     gap_event_cb = NULL;
     gap_event_ctx = NULL;
+}
+
+/* Bluedroid has one GATTS/GAP callback and keeps registered GATT apps, so the
+ * HID (esp_hidd) and serial services cannot take turns on a running stack:
+ * after the first switch the next service never gets its registration event.
+ * Restarting the stack between profiles gives each one a clean start. Bonds
+ * are kept in NVS and survive this. */
+static void furi_hal_bt_restart_stack(void) {
+    if(esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_ENABLED) esp_bluedroid_disable();
+    if(esp_bluedroid_get_status() == ESP_BLUEDROID_STATUS_INITIALIZED) esp_bluedroid_deinit();
+    if(esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_ENABLED) {
+        esp_bt_controller_disable();
+    }
+    if(esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_INITED) {
+        esp_bt_controller_deinit();
+    }
+    ble_serial_reset_initialized();
+    ble_hid_reset_initialized();
+    ESP_LOGI(TAG, "BLE stack restarted for profile switch");
 }
 
 FuriHalBleProfileBase* furi_hal_bt_change_app(
@@ -122,11 +159,17 @@ FuriHalBleProfileBase* furi_hal_bt_change_app(
         furi_hal_bt_stop_advertising();
         current_profile->config->stop(current_profile);
         current_profile = NULL;
+        current_kind = BtProfileKindNone;
+        furi_hal_bt_restart_stack();
     }
 
     /* Store the GAP event callback */
     gap_event_cb = event_cb;
     gap_event_ctx = context;
+
+    /* A FAP serial profile reads its advertising name from get_gap_config()
+     * when it calls ble_svc_serial_start() from inside start(). */
+    ble_svc_serial_set_pending_profile(profile_template, params);
 
     /* Start the new profile */
     FuriHalBleProfileBase* profile = profile_template->start(params);
@@ -138,12 +181,23 @@ FuriHalBleProfileBase* furi_hal_bt_change_app(
     }
 
     current_profile = profile;
+    current_kind = BtProfileKindNone;
 
     /* Install the right state callback based on profile type */
+    BleSerial* fap_serial = ble_svc_serial_take_started();
+    ble_svc_serial_set_pending_profile(NULL, NULL);
     if(furi_hal_bt_check_profile_type(profile, ble_profile_hid)) {
+        current_kind = BtProfileKindHid;
         ble_profile_hid_set_state_callback(profile, bt_gap_event_bridge_hid, NULL);
     } else if(furi_hal_bt_check_profile_type(profile, ble_profile_serial)) {
+        current_kind = BtProfileKindSerial;
         ble_profile_serial_set_state_callback(profile, bt_gap_event_bridge_serial, NULL);
+    } else if(fap_serial) {
+        /* A FAP's own serial profile (built on ble_svc_serial_start) */
+        current_kind = BtProfileKindSerial;
+        ble_serial_set_state_callback(fap_serial, bt_gap_event_bridge_serial, NULL);
+    } else {
+        ESP_LOGW(TAG, "Profile has no service this port can advertise");
     }
 
     ESP_LOGI(TAG, "BLE profile started");
@@ -162,19 +216,12 @@ void furi_hal_bt_start_advertising(void) {
     bool started = false;
 
     ESP_LOGI(TAG, "furi_hal_bt_start_advertising: profile=%p", (void*)current_profile);
-    if(current_profile) {
-        bool is_hid = furi_hal_bt_check_profile_type(current_profile, ble_profile_hid);
-        bool is_serial = furi_hal_bt_check_profile_type(current_profile, ble_profile_serial);
-        ESP_LOGI(TAG, "  is_hid=%d is_serial=%d", is_hid, is_serial);
-        if(is_hid) {
-            started = ble_hid_start_advertising();
-        } else if(is_serial) {
-            started = ble_serial_start_advertising();
-        } else {
-            ESP_LOGW(TAG, "  unknown profile type!");
-        }
+    if(current_kind == BtProfileKindHid) {
+        started = ble_hid_start_advertising();
+    } else if(current_kind == BtProfileKindSerial) {
+        started = ble_serial_start_advertising();
     } else {
-        ESP_LOGW(TAG, "  no current profile!");
+        ESP_LOGW(TAG, "  no advertisable profile (profile=%p)", (void*)current_profile);
     }
 
     ESP_LOGI(TAG, "  started=%d", started);
@@ -185,12 +232,10 @@ void furi_hal_bt_start_advertising(void) {
 }
 
 void furi_hal_bt_stop_advertising(void) {
-    if(current_profile) {
-        if(furi_hal_bt_check_profile_type(current_profile, ble_profile_hid)) {
-            ble_hid_stop_advertising();
-        } else if(furi_hal_bt_check_profile_type(current_profile, ble_profile_serial)) {
-            ble_serial_stop_advertising();
-        }
+    if(current_kind == BtProfileKindHid) {
+        ble_hid_stop_advertising();
+    } else if(current_kind == BtProfileKindSerial) {
+        ble_serial_stop_advertising();
     }
 
     if(gap_event_cb) {

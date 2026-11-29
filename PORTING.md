@@ -169,6 +169,45 @@ python tools/unleashed_port/atp_autoport.py build <all-the-plugins> <out> -j 12
 python tools/unleashed_port/atp_autoport.py fix-symbols <out> --apply   # then rebuild firmware + rerun
 ```
 
+**Installs from the catalog.** Two fixes in the RPC device info made installs work (they failed
+in qUnleashed and on PC): the device now reports target f7 and Unleashed's API 88.27 to the catalog
+(`components/furi_hal/furi_hal_info.c`; the FAP loader and About screen keep the real values), and
+its keys use Flipper's layout (`firmware_api_major`, not `firmware_api.major`), which is where the
+apps look for the API version. Tested end to end: Reversi downloaded from the catalog, uploaded over
+RPC, MD5-verified, launched, and the ESP32 build ran. If the catalog moves to a new API major
+(89.x), raise `FURI_HAL_INFO_CATALOG_API_MAJOR`.
+
+**Bluetooth category.** Most of the catalog's Bluetooth apps aren't in all-the-plugins, so
+`atp_autoport.py fetch-catalog Bluetooth <src root>` downloads the catalog's source bundles for a
+category, skips `DENYLIST` apps, and leaves out apps whose bundle has no license file. 8 of the 9
+licensed apps build and run: Bluetooth Remote (`hid_ble`), Anki Remote, Claude Remote, BLE Beacon,
+PC Monitor, Flight Monitor, FlipTok Live, PC Health Remote. Each was launched on the device and seen
+advertising from a PC scan (serial apps under their own names, HID apps as "Control <name>").
+Firmware work this needed:
+
+- `ble_svc_serial_*` (Flipper's serial service API, `components/furi_ble/services/serial_service.h`,
+  implemented on the ESP32 BleSerial service) for apps that bring their own serial profile. The
+  service takes its advertising name from the profile's `get_gap_config()`.
+- The BT HAL tracks which service backs the current profile, so advertising starts for app-defined
+  profiles too (it only knew the two built-in templates).
+- **The BLE stack is restarted on every profile switch.** Bluedroid has one GATT-server callback and
+  keeps registered GATT apps; after the first switch (to HID, or back to serial) the next service
+  never got its registration event, so HID never advertised and the default serial profile didn't
+  come back until a reboot. This affected the built-in Bluetooth Remote too. Bonds are stored in NVS
+  and survive the restart (about 200 ms).
+- `GapConfig` gained Flipper's `adv_service`/`appearance_char`/`conn_param` fields and pairing names;
+  the BLE local name now starts with the 0x09 AD-type byte like STM32, which app profiles skip.
+- `input.h` includes `furi.h` (Unleashed's does, through `storage.h`), and `fap_compat/` gained
+  `ble/core/ble_defs.h` and `profiles/serial_profile.h`.
+- The autoporter builds the app a folder is named after when its manifest defines several
+  (`hid_ble` also defines `hid_usb`; `buildFap.sh` only reads the first).
+
+Not done: **Kindle Click** registers its own GATT service through `furi_ble/event_dispatcher.h` and
+`ble_gatt_*`, which the port doesn't have yet. **MagicBand+ Lights** is built on the BLE Spam engine
+and makes everyone's MagicBands nearby react, so it's denylisted like BLE Spam. Eight apps ship no
+license file in their bundle (BT Trigger, FindMy Flipper, BTHome, Claude Buddy, Android KB Bridge,
+Now Playing, Kota, BLE Clipboard) and were not fetched.
+
 ### Bugs found: RPC storage writes (qFlipper upload)
 
 The new SD files were uploaded through qFlipper's file manager. Two problems

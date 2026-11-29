@@ -57,7 +57,7 @@ typedef struct {
 static FuriHalVersionState furi_hal_version = {
     .name = "ESP32",
     .device_name = "Furi ESP32",
-    .ble_local_name = "ESP32",
+    .ble_local_name = "\x09" "ESP32",
     .ble_mac = {0},
     .uid = {0},
 };
@@ -81,10 +81,13 @@ static void furi_hal_version_refresh_names(const char* name) {
         sizeof(furi_hal_version.device_name),
         "Furi %s",
         furi_hal_version.name);
+    /* STM32 format: AD type "Complete Local Name" (0x09), then the name.
+     * FAP BLE profiles build their advertising name from it and skip byte 0. */
     snprintf(
         furi_hal_version.ble_local_name,
         sizeof(furi_hal_version.ble_local_name),
-        "%s",
+        "%c%s",
+        0x09,
         furi_hal_version.name);
 
     version_set_custom_name((Version*)version_get(), furi_hal_version.name);

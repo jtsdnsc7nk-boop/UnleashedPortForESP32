@@ -61,6 +61,9 @@ bool ble_hid_is_active(void);
 
 bool ble_hid_remove_pairing(void);
 
+/** Forget that the BLE stack and HID callbacks were set up (after a stack restart) */
+void ble_hid_reset_initialized(void);
+
 #ifdef __cplusplus
 }
 #endif

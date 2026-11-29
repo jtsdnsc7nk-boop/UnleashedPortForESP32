@@ -1028,6 +1028,15 @@ bool ble_hid_is_active(void) {
     return active;
 }
 
+void ble_hid_reset_initialized(void) {
+    if(!ble_hid_state.mutex) return; /* never initialized */
+    ble_hid_lock_global();
+    ble_hid_state.initialized = false;
+    ble_hid_state.gap_registered = false;
+    ble_hid_state.gatts_registered = false;
+    ble_hid_unlock_global();
+}
+
 bool ble_hid_remove_pairing(void) {
     if(!ble_hid_state.initialized) {
         return false;

@@ -6,6 +6,8 @@
 #pragma once
 
 #include <stdint.h>
+/* Unleashed's input.h pulls in furi (via storage.h); apps rely on that. */
+#include <furi.h>
 
 #ifdef __cplusplus
 extern "C" {
