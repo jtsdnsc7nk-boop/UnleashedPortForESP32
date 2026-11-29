@@ -43,3 +43,34 @@ idf_component_register(
     REQUIRES mlib furi storage flipper_application loader gui archive mbedtls
     PRIV_REQUIRES heatshrink
 )
+
+# Firmware identity from git (shown by qUnleashed / qFlipper as the commit).
+# Re-run when the git index changes so a new commit gets picked up.
+find_package(Git QUIET)
+set(FW_GIT_HASH "unknown")
+set(FW_GIT_DIRTY 0)
+if(GIT_FOUND)
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --short=8 HEAD
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+        OUTPUT_VARIABLE _fw_hash OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_fw_hash)
+        set(FW_GIT_HASH "${_fw_hash}")
+    endif()
+    execute_process(COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=no
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+        OUTPUT_VARIABLE _fw_status OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_fw_status)
+        set(FW_GIT_DIRTY 1)
+    endif()
+    execute_process(COMMAND ${GIT_EXECUTABLE} rev-parse --git-dir
+        WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
+        OUTPUT_VARIABLE _fw_git_dir OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    if(_fw_git_dir)
+        get_filename_component(_fw_git_dir "${_fw_git_dir}" ABSOLUTE BASE_DIR ${CMAKE_CURRENT_LIST_DIR})
+        if(EXISTS "${_fw_git_dir}/index")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_fw_git_dir}/index")
+        endif()
+    endif()
+endif()
+set_source_files_properties(version.c PROPERTIES COMPILE_DEFINITIONS
+    "FW_GIT_HASH=\"${FW_GIT_HASH}\";FW_GIT_DIRTY=${FW_GIT_DIRTY}")

@@ -13,11 +13,13 @@
 #include <fw_ota/fw_ota.h>
 
 #define FW_UPDATE_TAG "WlanFwUpdate"
-// OTA-Update-URL: per default der Autor (sor3nt), ueberschreibbar ueber
-// BOARD_FW_OTA_URL in board_*.h (z.B. eigene GitHub-Pages). Erwartet
-// version.txt und furi_esp32.bin unter <base>/latest/.
+// OTA update source: BOARD_FW_OTA_URL in board_*.h (e.g. your own GitHub Pages),
+// expecting version.txt and furi_esp32.bin under <base>/latest/. This firmware is
+// k0zer0's Unleashed port, so there is no default: the original port's server
+// would replace it with a different firmware. Without a URL the check reports
+// that no update source is set.
 #ifndef BOARD_FW_OTA_URL
-#define BOARD_FW_OTA_URL "https://sor3nt.github.io/release/t-embed"
+#define BOARD_FW_OTA_URL ""
 #endif
 #define FW_BASE_URL BOARD_FW_OTA_URL "/latest"
 #define FW_VERSION_URL FW_BASE_URL "/version.txt"
@@ -131,6 +133,11 @@ static void fw_check_task(void* arg) {
         fw_finish(u);
         return;
     }
+    if(BOARD_FW_OTA_URL[0] == '\0') {
+        fw_fail(u, "No update source set");
+        fw_finish(u);
+        return;
+    }
     if(!fw_http_get_text(FW_VERSION_URL, remote, sizeof(remote))) {
         if(u->cancel) {
             u->phase = FwUpdateIdle;
@@ -240,6 +247,11 @@ static void fw_download_task(void* arg) {
     u->speed_kbps = 0;
 
     bool ok = false;
+    if(BOARD_FW_OTA_URL[0] == '\0') {
+        fw_fail(u, "No update source set");
+        fw_finish(u);
+        return;
+    }
     for(int attempt = 0; attempt < FW_MAX_RETRY && !u->cancel; attempt++) {
         if(attempt > 0) {
             FURI_LOG_W(FW_UPDATE_TAG, "download retry %d/%d", attempt, FW_MAX_RETRY - 1);

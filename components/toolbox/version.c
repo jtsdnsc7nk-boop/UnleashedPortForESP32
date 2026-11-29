@@ -1,6 +1,15 @@
 #include "version.h"
 #include <stdlib.h>
 #include <string.h>
+#include "fw_version.h"
+
+/* Set by components/toolbox/CMakeLists.txt from git at configure time */
+#ifndef FW_GIT_HASH
+#define FW_GIT_HASH "unknown"
+#endif
+#ifndef FW_GIT_DIRTY
+#define FW_GIT_DIRTY 0
+#endif
 
 struct Version {
     const char* git_hash;
@@ -16,16 +25,16 @@ struct Version {
 };
 
 static Version firmware_version = {
-    .git_hash = "esp32-dev",
-    .git_branch = "esp32-port",
+    .git_hash = FW_GIT_HASH,
+    .git_branch = FURI_ESP32_GIT_BRANCH,
     .git_branch_num = "0",
     .build_date = __DATE__,
-    .version = "1.4.3",
+    .version = FURI_ESP32_FW_VERSION,
     .custom_name = NULL,
-    .firmware_origin = "ESP32 Port",
-    .git_origin = "local",
+    .firmware_origin = "Unleashed",
+    .git_origin = FURI_ESP32_GIT_ORIGIN,
     .target = 32,
-    .dirty_flag = true,
+    .dirty_flag = FW_GIT_DIRTY,
 };
 
 const Version* version_get(void) {

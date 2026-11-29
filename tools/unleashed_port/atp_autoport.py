@@ -13,7 +13,8 @@ usage:
   atp_autoport.py fetch-catalog <category> <src root>
       download the app catalog's source bundles for one category (e.g. Bluetooth) into
       <src root>/apps_source_code/<alias>, ready for "build". Apps without a license file
-      are listed and not unpacked: check their upstream repository first.
+      are listed and not unpacked: check their upstream repository first, or pass
+      --allow-unlicensed to build them for your own device (don't redistribute those).
 
 Output (<out dir>):
   apps_esp32/<appid>.fap   apps that built clean (copy to /ext/apps_esp32/ on the SD card)
@@ -270,7 +271,7 @@ CATALOG = "https://catalog.flipperzero.one/api/v0"
 LICENSE_NAMES = ("license", "licence", "copying")
 
 
-def cmd_fetch_catalog(category, root):
+def cmd_fetch_catalog(category, root, allow_unlicensed=False):
     import io
     import urllib.request
     import zipfile
@@ -297,7 +298,8 @@ def cmd_fetch_catalog(category, root):
         code = [n for n in bundle.namelist() if n.startswith("code/")]
         if not any(os.path.basename(n).lower().startswith(LICENSE_NAMES) for n in code):
             unlicensed.append(alias)
-            continue
+            if not allow_unlicensed:
+                continue
         out = os.path.join(dest, alias)
         shutil.rmtree(out, ignore_errors=True)
         for n in code:
@@ -311,7 +313,8 @@ def cmd_fetch_catalog(category, root):
                 f.write(bundle.read(n))
         print(f"fetched {alias}")
     if unlicensed:
-        print("no license file, not fetched:", " ".join(unlicensed))
+        print("no license file" + (" (fetched for personal use):" if allow_unlicensed
+                                   else ", not fetched:"), " ".join(unlicensed))
 
 
 def cmd_missing(out):
@@ -342,7 +345,7 @@ if __name__ == "__main__":
     elif mode == "reclassify":
         cmd_reclassify(sys.argv[2], sys.argv[3])
     elif mode == "fetch-catalog":
-        cmd_fetch_catalog(sys.argv[2], sys.argv[3])
+        cmd_fetch_catalog(sys.argv[2], sys.argv[3], "--allow-unlicensed" in sys.argv)
     elif mode == "fix-symbols":
         cmd_fix_symbols(sys.argv[2], "--apply" in sys.argv)
     else:

@@ -128,7 +128,8 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
         property_value_out(&property_context, "%u", 3, "firmware", "api", "minor",
             (unsigned int)FURI_HAL_INFO_CATALOG_API_MINOR);
         property_value_out(&property_context, NULL, 3, "firmware", "origin", "fork", "unleashed");
-        property_value_out(&property_context, NULL, 3, "firmware", "origin", "git", "");
+        property_value_out(&property_context, NULL, 3, "firmware", "origin", "git",
+            version_get_git_origin(firmware_version));
     }
 
     /* ESP32-Port: eigene Versions-/OTA-Infos fuer qT-Embed (Update-Check).

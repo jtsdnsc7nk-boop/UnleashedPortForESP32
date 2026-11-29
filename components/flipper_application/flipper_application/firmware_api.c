@@ -360,6 +360,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x01123b30, .address = (uint32_t)&sequence_reset_green }, /* sequence_reset_green */
     { .hash = 0x014966e0, .address = (uint32_t)power_is_otg_enabled }, /* power_is_otg_enabled */
     { .hash = 0x016854c0, .address = (uint32_t)furi_hal_power_get_pct }, /* furi_hal_power_get_pct */
+    { .hash = 0x017fc817, .address = (uint32_t)furi_hal_version_get_device_name_ptr }, /* furi_hal_version_get_device_name_ptr */
     { .hash = 0x0187d19c, .address = (uint32_t)input_get_key_name }, /* input_get_key_name */
     { .hash = 0x01daa577, .address = (uint32_t)mf_classic_poller_auth }, /* mf_classic_poller_auth */
     { .hash = 0x01ea0148, .address = (uint32_t)&sequence_reset_sound }, /* sequence_reset_sound */
