@@ -1,3 +1,57 @@
+# Unleashed Firmware port for ESP32 — by k0zer0
+
+Unleashed firmware features (Sub-GHz decoders, NFC incl. MIFARE Plus, IR, Bad USB, JS, menu
+styles, qUnleashed app installs, Bluetooth catalog apps) on the **LilyGo T-Embed CC1101**, built on
+the [Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port) and
+[Unleashed firmware](https://github.com/DarkFlippers/unleashed-firmware). See
+[PORTING.md](PORTING.md) for what was ported and [NOTICE-UNLEASHED.md](NOTICE-UNLEASHED.md) for
+attribution.
+
+## Install on a T-Embed CC1101
+
+Files are in [`release/`](release/) (check them against `release/SHA256SUMS.txt`).
+
+**First install (any firmware on the board)** — `unleashed-k0zer0-t_embed-2.0.0-full.zip`:
+1. Unzip it to get `unleashed-k0zer0-t_embed-2.0.0-full.bin`.
+2. Plug the T-Embed in over USB (hold BOOT while plugging in if it isn't detected).
+3. Flash it at offset `0x0`:
+   ```
+   python -m pip install esptool
+   python -m esptool --chip esp32s3 -b 460800 write_flash 0x0 unleashed-k0zer0-t_embed-2.0.0-full.bin
+   ```
+   or use any ESP web flasher with offset `0x0`.
+
+**Separate parts** — `unleashed-k0zer0-t_embed-2.0.0-parts.zip` holds the bootloader, partition
+table, app and OTA data with `flash_args`; unzip and run
+`python -m esptool --chip esp32s3 -b 460800 write_flash @flash_args`.
+
+**qFlipper (Install from file)** — `unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz`, for a T-Embed
+already running this port: put the device in qFlipper mode (desktop, rotate left, *Enable
+qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The device only accepts
+images built for the T-Embed CC1101.
+> ⚠️ Known issue: the qFlipper upload of the 3.7 MB image can still time out partway. If it does,
+> use the full image above.
+
+**Apps from qUnleashed / the app catalog** run from ESP32 builds in `/ext/apps_esp32/` on the SD
+card; build them with `tools/unleashed_port/atp_autoport.py` (see PORTING.md).
+
+## LEGAL USE — READ THIS
+
+- Only scan, transmit or test things you own or have permission to test.
+- Sub-GHz transmitting is regulated: allowed frequencies, power and duty cycle depend on your region.
+- Cloning rolling codes, key fobs, access cards or payment cards that aren't yours is illegal.
+  Rolling-code protocols in this port are decode-only.
+- WiFi deauth, handshake capture, Evil Portal and beacon spam against other people's networks are
+  illegal.
+- Jamming is illegal almost everywhere, and so is reading passports or payment cards you don't own.
+- Laws vary by country; check yours.
+- Legitimate uses: your own remotes, TV and AC, your own NFC tags and transit cards, controlling
+  your own computer, hobby hardware, games and tools, authorized security testing.
+
+---
+
+*Original project README follows.*
+
 > [!CAUTION]
 > ## 🚨 SECURITY WARNING — DO NOT FLASH "L15Dev" FIRMWARE 🚨
 >
