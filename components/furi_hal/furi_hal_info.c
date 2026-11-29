@@ -82,7 +82,7 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     property_value_out(
         &property_context, NULL, 2, "hardware", "uid", furi_string_get_cstr(value));
 
-    property_value_out(&property_context, "%u", 2, "hardware", "otp.ver",
+    property_value_out(&property_context, "%u", 3, "hardware", "otp", "ver",
         (unsigned int)furi_hal_version_get_otp_version());
     property_value_out(&property_context, "%u", 2, "hardware", "timestamp",
         (unsigned int)furi_hal_version_get_hw_timestamp());
@@ -98,9 +98,9 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
         (unsigned int)furi_hal_version_get_hw_display());
     property_value_out(&property_context, "%u", 2, "hardware", "color",
         (unsigned int)furi_hal_version_get_hw_color());
-    property_value_out(&property_context, NULL, 2, "hardware", "region.builtin",
+    property_value_out(&property_context, NULL, 3, "hardware", "region", "builtin",
         furi_hal_version_get_hw_region_name());
-    property_value_out(&property_context, NULL, 2, "hardware", "region.provisioned",
+    property_value_out(&property_context, NULL, 3, "hardware", "region", "provisioned",
         furi_hal_version_get_hw_region_name_otp());
 
     const char* name = furi_hal_version_get_name_ptr();
@@ -111,24 +111,24 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     /* Firmware information */
     const Version* firmware_version = furi_hal_version_get_firmware_version();
     if(firmware_version) {
-        property_value_out(&property_context, NULL, 2, "firmware", "commit.hash",
+        property_value_out(&property_context, NULL, 3, "firmware", "commit", "hash",
             version_get_githash(firmware_version));
-        property_value_out(&property_context, NULL, 2, "firmware", "commit.dirty",
+        property_value_out(&property_context, NULL, 3, "firmware", "commit", "dirty",
             version_get_dirty_flag(firmware_version) ? "true" : "false");
-        property_value_out(&property_context, NULL, 2, "firmware", "branch.name",
+        property_value_out(&property_context, NULL, 3, "firmware", "branch", "name",
             version_get_gitbranch(firmware_version));
         property_value_out(&property_context, NULL, 2, "firmware", "version",
             version_get_version(firmware_version));
-        property_value_out(&property_context, NULL, 2, "firmware", "build.date",
+        property_value_out(&property_context, NULL, 3, "firmware", "build", "date",
             version_get_builddate(firmware_version));
         property_value_out(&property_context, "%u", 2, "firmware", "target",
             (unsigned int)FURI_HAL_INFO_CATALOG_TARGET);
-        property_value_out(&property_context, "%u", 2, "firmware", "api.major",
+        property_value_out(&property_context, "%u", 3, "firmware", "api", "major",
             (unsigned int)FURI_HAL_INFO_CATALOG_API_MAJOR);
-        property_value_out(&property_context, "%u", 2, "firmware", "api.minor",
+        property_value_out(&property_context, "%u", 3, "firmware", "api", "minor",
             (unsigned int)FURI_HAL_INFO_CATALOG_API_MINOR);
-        property_value_out(&property_context, NULL, 2, "firmware", "origin.fork", "unleashed");
-        property_value_out(&property_context, NULL, 2, "firmware", "origin.git", "");
+        property_value_out(&property_context, NULL, 3, "firmware", "origin", "fork", "unleashed");
+        property_value_out(&property_context, NULL, 3, "firmware", "origin", "git", "");
     }
 
     /* ESP32-Port: eigene Versions-/OTA-Infos fuer qT-Embed (Update-Check).
@@ -153,13 +153,13 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     property_value_out(&property_context, NULL, 2, "radio", "mode", "Stack");
 
     const BleGlueC2Info* c2_info = ble_glue_get_c2_info();
-    property_value_out(&property_context, "%u", 2, "radio", "stack.type",
+    property_value_out(&property_context, "%u", 3, "radio", "stack", "type",
         (unsigned int)c2_info->StackType);
-    property_value_out(&property_context, "%u", 2, "radio", "stack.major",
+    property_value_out(&property_context, "%u", 3, "radio", "stack", "major",
         (unsigned int)c2_info->VersionMajor);
-    property_value_out(&property_context, "%u", 2, "radio", "stack.minor",
+    property_value_out(&property_context, "%u", 3, "radio", "stack", "minor",
         (unsigned int)c2_info->VersionMinor);
-    property_value_out(&property_context, "%u", 2, "radio", "stack.sub",
+    property_value_out(&property_context, "%u", 3, "radio", "stack", "sub",
         (unsigned int)c2_info->VersionSub);
 
     /* BLE MAC */
@@ -168,14 +168,14 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
         value,
         "%02X:%02X:%02X:%02X:%02X:%02X",
         ble_mac[0], ble_mac[1], ble_mac[2], ble_mac[3], ble_mac[4], ble_mac[5]);
-    property_value_out(&property_context, NULL, 2, "radio", "ble.mac", furi_string_get_cstr(value));
+    property_value_out(&property_context, NULL, 3, "radio", "ble", "mac", furi_string_get_cstr(value));
 
     /* Protobuf version */
-    property_value_out(&property_context, "%u", 2, "protobuf", "version.major",
+    property_value_out(&property_context, "%u", 3, "protobuf", "version", "major",
         (unsigned int)PROTOBUF_MAJOR_VERSION);
 
     property_context.last = true;
-    property_value_out(&property_context, "%u", 2, "protobuf", "version.minor",
+    property_value_out(&property_context, "%u", 3, "protobuf", "version", "minor",
         (unsigned int)PROTOBUF_MINOR_VERSION);
 
     furi_string_free(key);
