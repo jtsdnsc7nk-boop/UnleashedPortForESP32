@@ -128,6 +128,47 @@ hand. Port-specific code (PN532, Chameleon, encoder navigation, static linking) 
 Build: firmware and all FAPs/`.fal` build with 0 unresolved symbols. On-device check of this round:
 see below.
 
+### qUnleashed and the ESP32 app pack (commits `601cb4b`..`2563341`)
+
+**qUnleashed** (DarkFlippers' companion app) connects to this port over Bluetooth on iOS with no
+changes: the port already implements Flipper's BLE serial service (data, flow-control and
+RPC-status characteristics), advertises "Flipper <name>", and speaks every protobuf message the app
+uses except Unleashed's GPS/network-sharing extension. Its firmware updater can't brick the device:
+the port only accepts ESP32 images and answers Flipper `.fuf` packages with "manifest invalid".
+
+**App installs.** qUnleashed's catalog delivers Flipper Zero (ARM Cortex-M) `.fap` files, which the
+ESP32 can't execute, and its source builds run on DarkFlippers' server, which also produces ARM. So:
+
+- `tools/unleashed_port/atp_autoport.py` builds xMasterX/all-the-plugins (the pack qUnleashed's
+  Unleashed catalog serves) for this port, 12 apps in parallel, adds the port's infrared/subghz
+  include paths and `fap_compat/` shims, and with `fix-symbols --apply` exports every symbol the apps
+  miss that the firmware (or libc/libm) already defines. Four rounds took the pack from 38 to
+  **191 apps** building with 0 unresolved symbols: 34 Infrared, 20 Sub-GHz, 13 NFC, 58 games,
+  32 tools, 14 GPIO, 12 media, others.
+- The loader (`components/loader/loader.c`) checks the ELF machine of a `.fap` before loading it.
+  For an ARM file it runs `/ext/apps_esp32/<same file name>.fap` instead, and the ARM file stays where
+  the installer put it, so qUnleashed still lists, updates and deletes the app normally. With no
+  ESP32 build it shows "Flipper Zero (ARM) app. No ESP32 build" rather than a preload error.
+- `applications/services/expansion_esp32`: a no-op "expansion" record so apps that pause the
+  Flipper expansion port before using GPIO run (there is no such port here).
+- ~450 firmware exports added for these apps. 125 kHz RFID exports were left out (no LF hardware).
+
+Not built, on purpose: deauthers, Evil Portal, MouseJack and its sniffer, Mifare/UL-C fuzzers and key
+crackers, BLE spam, Tesla charge-port opener, padlock combo cracker (`DENYLIST` in the script).
+Not buildable without real porting (179): apps that program STM32 peripherals directly (`TIM2`,
+`DWT`, `stm32wbxx_ll_*`), use the expansion UART (`furi_hal_serial_*`, not implemented here), PWM,
+125 kHz RFID, C++ runtime or bundled crypto libraries. `report.md` in the pack output lists each app
+with its reason.
+
+The built pack is kept outside the repository (`C:z\outtp_esp32\pack_finalpps_esp32`, 8.6 MB)
+because the apps carry their own licenses; copy it to `/ext/apps_esp32/` on the SD card. Rebuild any
+time with:
+
+```
+python tools/unleashed_port/atp_autoport.py build <all-the-plugins> <out> -j 12
+python tools/unleashed_port/atp_autoport.py fix-symbols <out> --apply   # then rebuild firmware + rerun
+```
+
 ### Bugs found: RPC storage writes (qFlipper upload)
 
 The new SD files were uploaded through qFlipper's file manager. Two problems
