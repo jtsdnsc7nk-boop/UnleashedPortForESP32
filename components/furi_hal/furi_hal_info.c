@@ -14,6 +14,16 @@
 #include <esp_ota_ops.h>
 #include <esp_app_desc.h>
 
+/* What the RPC device info reports to app catalogs (qUnleashed, Flipper Lab).
+ * The catalog only has f7 builds and filters them by target + API, so with the
+ * port's real values (target 32, API 0.1) every install 404s. Reporting f7 and
+ * the Unleashed API lets the catalog serve the app; the loader then runs the
+ * ESP32 build from /ext/apps_esp32 instead of the downloaded ARM file.
+ * The FAP loader and the About screen keep using the real values. */
+#define FURI_HAL_INFO_CATALOG_TARGET    7
+#define FURI_HAL_INFO_CATALOG_API_MAJOR 88
+#define FURI_HAL_INFO_CATALOG_API_MINOR 27
+
 void furi_hal_info_get_api_version(uint16_t* major, uint16_t* minor) {
     if(major) *major = 0;
     if(minor) *minor = 1;
@@ -79,7 +89,7 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     property_value_out(&property_context, "%u", 2, "hardware", "ver",
         (unsigned int)furi_hal_version_get_hw_version());
     property_value_out(&property_context, "%u", 2, "hardware", "target",
-        (unsigned int)furi_hal_version_get_hw_target());
+        (unsigned int)FURI_HAL_INFO_CATALOG_TARGET);
     property_value_out(&property_context, "%u", 2, "hardware", "body",
         (unsigned int)furi_hal_version_get_hw_body());
     property_value_out(&property_context, "%u", 2, "hardware", "connect",
@@ -112,14 +122,11 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
         property_value_out(&property_context, NULL, 2, "firmware", "build.date",
             version_get_builddate(firmware_version));
         property_value_out(&property_context, "%u", 2, "firmware", "target",
-            (unsigned int)version_get_target(firmware_version));
-
-        uint16_t api_major, api_minor;
-        furi_hal_info_get_api_version(&api_major, &api_minor);
+            (unsigned int)FURI_HAL_INFO_CATALOG_TARGET);
         property_value_out(&property_context, "%u", 2, "firmware", "api.major",
-            (unsigned int)api_major);
+            (unsigned int)FURI_HAL_INFO_CATALOG_API_MAJOR);
         property_value_out(&property_context, "%u", 2, "firmware", "api.minor",
-            (unsigned int)api_minor);
+            (unsigned int)FURI_HAL_INFO_CATALOG_API_MINOR);
         property_value_out(&property_context, NULL, 2, "firmware", "origin.fork", "unleashed");
         property_value_out(&property_context, NULL, 2, "firmware", "origin.git", "");
     }
