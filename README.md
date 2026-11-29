@@ -11,25 +11,45 @@ attribution.
 
 Files are in [`release/`](release/) (check them against `release/SHA256SUMS.txt`).
 
-**First install (any firmware on the board)** — `unleashed-k0zer0-t_embed-2.0.0-full.zip`:
-1. Unzip it to get `unleashed-k0zer0-t_embed-2.0.0-full.bin`.
-2. Plug the T-Embed in over USB (hold BOOT while plugging in if it isn't detected).
-3. Flash it at offset `0x0`:
-   ```
-   python -m pip install esptool
-   python -m esptool --chip esp32s3 -b 460800 write_flash 0x0 unleashed-k0zer0-t_embed-2.0.0-full.bin
-   ```
-   or use any ESP web flasher with offset `0x0`.
+### 1. First install: k0zer0 Installer (Windows)
 
-**Separate parts** — `unleashed-k0zer0-t_embed-2.0.0-parts.zip` holds the bootloader, partition
-table, app and OTA data with `flash_args`; unzip and run
-`python -m esptool --chip esp32s3 -b 460800 write_flash @flash_args`.
+A new T-Embed (LilyGo factory firmware, or anything else) can't talk to qFlipper yet, so the
+first install uses the installer app: `unleashed-k0zer0-t_embed-2.0.0-installer.exe`.
 
-**qFlipper (Install from file)** — `unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz`, for a T-Embed
-already running this port: put the device in qFlipper mode (desktop, rotate left, *Enable
-qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The image is written
-straight into the spare firmware slot while it uploads (about a minute), then the T-Embed reboots
-into it and reconnects to qFlipper. The device only accepts images built for the T-Embed CC1101.
+1. Download and run the `.exe` (no Python or drivers needed; Windows may show a SmartScreen
+   warning for an unsigned app: *More info* > *Run anyway*).
+2. Plug the T-Embed in with a USB-C **data** cable. The installer switches to the device screen by
+   itself once it sees the T-Embed.
+3. Click **INSTALL** and confirm. *Clean install* (on by default) erases the whole flash first;
+   the SD card is not touched. It takes about a minute, then the T-Embed restarts into the port.
+
+Not detected or "failed to connect"? Unplug the T-Embed, hold the **wheel button** pressed in (it
+is the BOOT button), plug USB in, release it, and click INSTALL again. If qFlipper is open and
+the T-Embed is in qFlipper mode, close qFlipper first (or *Disable qFlipper* in the device menu).
+
+The installer only writes firmware built for the T-Embed CC1101, and it checks that the chip is
+an ESP32-S3. *Install from file* in the installer takes a newer `*-parts.zip` or `*-full.bin`.
+
+### 2. Later updates: qFlipper (Install from file)
+
+Once the port is installed, updates can go through qFlipper with
+`unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz`: put the device in qFlipper mode (desktop, rotate
+left, *Enable qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The image
+is written straight into the spare firmware slot while it uploads (about a minute), then the
+T-Embed reboots into it and reconnects to qFlipper. The device only accepts images built for the
+T-Embed CC1101. **This only works on a T-Embed that already runs this port**; use the installer
+for the first install. The installer also works for updates.
+
+### Manual flashing (any OS)
+
+`unleashed-k0zer0-t_embed-2.0.0-full.zip` holds one image for offset `0x0`:
+```
+python -m pip install esptool
+python -m esptool --chip esp32s3 -b 460800 write-flash 0x0 unleashed-k0zer0-t_embed-2.0.0-full.bin
+```
+or use any ESP web flasher with offset `0x0`. `unleashed-k0zer0-t_embed-2.0.0-parts.zip` holds the
+bootloader, partition table, app and OTA data with `flash_args`; unzip and run
+`python -m esptool --chip esp32s3 -b 460800 write-flash @flash_args`.
 
 **Apps from qUnleashed / the app catalog** run from ESP32 builds in `/ext/apps_esp32/` on the SD
 card; build them with `tools/unleashed_port/atp_autoport.py` (see PORTING.md).

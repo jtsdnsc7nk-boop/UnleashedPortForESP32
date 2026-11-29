@@ -1,0 +1,12 @@
+k0zer0 Unleashed Installer for the LilyGo T-Embed CC1101
+
+This program bundles:
+- k0zer0's Unleashed port firmware (based on Flipper Zero firmware / Unleashed, GPL-3.0,
+  and the Flipper-Zero-ESP32-Port by Sor3nt). Source: the project repository.
+- esptool by Espressif Systems, GPL-2.0-or-later. Source: https://github.com/espressif/esptool
+- pyserial, BSD-3-Clause. Source: https://github.com/pyserial/pyserial
+- Python and Tcl/Tk runtimes (PSF License, Tcl/Tk license), packed with PyInstaller
+  (GPL-2.0 with a bootloader exception).
+
+LEGAL USE: only scan, transmit or test devices you own or have permission to test.
+Radio transmit rules depend on your region. Rolling codes are decode-only in this port.

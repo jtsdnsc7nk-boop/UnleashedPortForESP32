@@ -299,7 +299,8 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
 
 ## Installing (T-Embed CC1101)
 
-`python tools/unleashed_port/make_release.py` writes three files to `dist/`:
+`python tools/unleashed_port/make_release.py` writes three files to `dist/` (then
+`py -3.13 tools/installer/build_installer.py` adds the installer `.exe`):
 
 - `unleashed-k0zer0-t_embed-<ver>-full.bin`: whole flash image for a first install. Flash it at
   offset `0x0` with esptool (`python -m esptool --chip esp32s3 write_flash 0x0 <file>`) or the
@@ -311,6 +312,18 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
   starts the update from `update.fuf`, which on this port is the ESP32 app image; the updater
   checks it is an ESP32-S3 `furi_esp32` image whose version carries `+lilygo_t_embed_cc1101`
   (images for other boards are refused) and flashes it into the inactive OTA slot.
+
+**First-install app.** A new T-Embed has no qFlipper mode, so first installs use
+`tools/installer/tembed_installer.py`, built into `unleashed-k0zer0-t_embed-<ver>-installer.exe`
+by `py -3.13 tools/installer/build_installer.py` (PyInstaller, one file; the build venv lives in
+`../out/installer_venv`). It bundles the release `*-parts.zip` and runs esptool in-process:
+`flash-id` (checks for an ESP32-S3, fills chip/flash/MAC), then `write-flash` of all parts at
+921600 baud (falls back to 115200), with `--erase-all` when *Clean install* is on, then a hard
+reset. It refuses firmware whose version lacks `+lilygo_t_embed_cc1101`, finds the T-Embed by the
+Espressif USB VID (0x303A), and recognises this port's qFlipper mode (VID 0x0483) and asks the user
+to close qFlipper first. The UI follows qFlipper's layout in red with its own pixel font and
+T-Embed drawing (no Flipper artwork). Tested on the device: two installs from the app, both
+successful, the T-Embed booted the port afterwards.
 
 **qFlipper install, how it works.** Writing the 3.7 MB upload to the SD card over RPC stalled (the
 SD driver's PSRAM bounce path; an SD-only test writing from a PSRAM buffer froze the device). So the

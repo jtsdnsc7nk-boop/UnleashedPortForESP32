@@ -1,3 +1,4 @@
 261c72bed6188818ca799dea00e904cf2aada1962605ca9e777c41a38f30ee9b *unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz
 ceea72570724c38a1d00d65aea03e2a3e4261cf42706b9f0d63187764c50d9bb *unleashed-k0zer0-t_embed-2.0.0-full.zip
 161404675fd8586ed557881c31748242ab4dd3a71a97a1466725e48ce5b723fd *unleashed-k0zer0-t_embed-2.0.0-parts.zip
+c4ebae254d31473fa4e3b90499eebec3a04ab9f1aff598cf204352fddcfa4981 *unleashed-k0zer0-t_embed-2.0.0-installer.exe
