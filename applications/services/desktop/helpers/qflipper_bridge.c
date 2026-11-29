@@ -206,14 +206,22 @@ static void usb_rpc_drain_rx(UsbRpcSrv* srv) {
      * chunk we're about to consume. If the RPC stream is saturated we sit-and-
      * wait here so the TinyUSB RX FIFO fills up and USB-NAKs the host — the only
      * flow-control mechanism over USB-CDC. */
+    static uint32_t total_rx = 0, next_report = 256 * 1024;
+    uint32_t full_since = 0;
     while(true) {
         if(qflipper_bridge_is_exiting(srv)) return;
         size_t avail = rpc_session_get_available_size(srv->session);
         if(avail == 0) {
+            if(!full_since) {
+                full_since = furi_get_tick();
+            } else if(furi_get_tick() - full_since == 1000) {
+                FURI_LOG_W(TAG, "RPC input full for 1 s (rx total %lu)", (unsigned long)total_rx);
+            }
             furi_delay_ms(1);
             if(!srv->session_open || qflipper_bridge_is_exiting(srv)) return;
             continue;
         }
+        full_since = 0;
 
         size_t to_read = avail < sizeof(srv->rx_buf) ? avail : sizeof(srv->rx_buf);
         int32_t got = furi_hal_cdc_receive(USB_RPC_CDC_ITF, srv->rx_buf, to_read);
@@ -221,6 +229,11 @@ static void usb_rpc_drain_rx(UsbRpcSrv* srv) {
             break;
         }
 
+        total_rx += (uint32_t)got;
+        if(total_rx >= next_report) {
+            FURI_LOG_I(TAG, "rx total %lu", (unsigned long)total_rx);
+            next_report += 256 * 1024;
+        }
         size_t fed = usb_rpc_feed(srv->session, srv->rx_buf, (size_t)got, srv);
         if(fed != (size_t)got) {
             if(!qflipper_bridge_is_exiting(srv)) {
@@ -289,9 +302,18 @@ static void qflipper_bridge_run(UsbRpcSrv* srv) {
     while(true) {
         /* While the host is gone after a session, wait with a timeout: if nothing
          * happens within the grace period, ask the desktop to leave qFlipper mode. */
+        /* In an RPC session also poll the CDC FIFO every 2 ms: the RX event alone
+         * could be missed, and a large qFlipper upload then crawled at about one
+         * 512-byte frame per wakeup. */
         uint32_t wait = srv->auto_off_armed ? furi_ms_to_ticks(QFLIPPER_BRIDGE_AUTO_OFF_MS) :
-                                              FuriWaitForever;
+                        (srv->rpc_mode && srv->session_open) ? furi_ms_to_ticks(2) :
+                                                               FuriWaitForever;
         FuriStatus st = furi_message_queue_get(srv->event_q, &ev, wait);
+        if(st == FuriStatusErrorTimeout && srv->rpc_mode && srv->session_open &&
+           !srv->auto_off_armed) {
+            usb_rpc_drain_rx(srv);
+            continue;
+        }
         if(st == FuriStatusErrorTimeout) {
             if(srv->auto_off_armed && !srv->connected && !qflipper_bridge_is_exiting(srv)) {
                 srv->auto_off_armed = false;

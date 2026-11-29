@@ -5,6 +5,13 @@
 
 #include <esp_log.h>
 #include <esp_rom_uart.h>
+#include <furi_hal_usb_tinyusb_composite.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <esp_rom_sys.h>
 #include <esp_system.h>
 
 static const char* TAG = "Main";
@@ -107,14 +114,80 @@ static void log_registry_snapshot(void) {
     }
 }
 
+/* The log console is USB-Serial-JTAG. In qFlipper / USB-storage mode TinyUSB owns
+ * the USB PHY, so the console has no host and every character waits out a ROM
+ * timeout. With one log line per RPC frame that slowed a qFlipper firmware upload
+ * from ~95 KB/s to ~2 KB/s after the first 550 KB, and qFlipper timed out.
+ * While the composite is installed, log lines go to a RAM ring instead and are
+ * printed once the console is back (newest 32 KB kept). */
+#define HELD_LOG_SIZE (32 * 1024)
+static char* s_held_log = NULL;
+static size_t s_held_head = 0; /* next write position */
+static size_t s_held_len = 0;
+static portMUX_TYPE s_held_mux = portMUX_INITIALIZER_UNLOCKED;
+
+static void held_log_put(const char* data, size_t size) {
+    if(!s_held_log) return; /* allocated in app_main, never from here (may be an ISR) */
+    portENTER_CRITICAL(&s_held_mux);
+    for(size_t i = 0; i < size; i++) {
+        s_held_log[s_held_head] = data[i];
+        s_held_head = (s_held_head + 1) % HELD_LOG_SIZE;
+    }
+    s_held_len = (s_held_len + size > HELD_LOG_SIZE) ? HELD_LOG_SIZE : s_held_len + size;
+    portEXIT_CRITICAL(&s_held_mux);
+}
+
+/* Called from the USB-Serial-JTAG command poll (desktop) when the PC sends a byte,
+ * so the held log is printed to a terminal that is actually listening. */
+void app_held_log_flush(void) {
+    if(!s_held_len) return;
+    portENTER_CRITICAL(&s_held_mux);
+    size_t len = s_held_len;
+    size_t start = (s_held_head + HELD_LOG_SIZE - len) % HELD_LOG_SIZE;
+    s_held_len = 0;
+    portEXIT_CRITICAL(&s_held_mux);
+    esp_rom_printf("\r\n---- log held during qFlipper/USB mode ----\r\n");
+    for(size_t i = 0; i < len; i++) {
+        esp_rom_output_putc(s_held_log[(start + i) % HELD_LOG_SIZE]);
+    }
+    esp_rom_printf("---- end of held log ----\r\n");
+}
+
+/* Formatting buffer for held lines: static, because ESP_LOG runs on small task
+ * stacks (BTC_TASK overflowed with a 256-byte local buffer). A line that arrives
+ * while another task is formatting is dropped rather than waited for. */
+static char s_held_line[256];
+static SemaphoreHandle_t s_held_line_lock = NULL;
+
+static int esp_log_vprintf_usb_aware(const char* format, va_list args) {
+    if(furi_hal_usb_composite_is_installed()) {
+        if(!s_held_line_lock || xSemaphoreTake(s_held_line_lock, 0) != pdTRUE) return 0;
+        int n = vsnprintf(s_held_line, sizeof(s_held_line), format, args);
+        if(n > 0) {
+            held_log_put(
+                s_held_line, (size_t)n < sizeof(s_held_line) ? (size_t)n : sizeof(s_held_line) - 1);
+        }
+        xSemaphoreGive(s_held_line_lock);
+        return n;
+    }
+    return vprintf(format, args);
+}
+
 static void furi_log_esp_callback(const uint8_t* data, size_t size, void* context) {
     (void)context;
+    if(furi_hal_usb_composite_is_installed()) {
+        held_log_put((const char*)data, size);
+        return;
+    }
     for(size_t i = 0; i < size; ++i) {
         esp_rom_output_putc((char)data[i]);
     }
 }
 
 void app_main(void) {
+    s_held_log = heap_caps_malloc(HELD_LOG_SIZE, MALLOC_CAP_SPIRAM);
+    s_held_line_lock = xSemaphoreCreateMutex();
+    esp_log_set_vprintf(esp_log_vprintf_usb_aware);
     ESP_LOGI(TAG, "Starting Furi Core on ESP32...");
     {
         static const char* reset_names[] = {

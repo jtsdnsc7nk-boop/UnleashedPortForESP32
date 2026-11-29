@@ -186,6 +186,9 @@ static void rpc_system_system_update_process(const PB_Main* request, void* conte
             case FwOtaImageWrongProject:
                 code = PB_System_UpdateResponse_UpdateResultCode_OutdatedManifestVersion;
                 break;
+            case FwOtaImageWrongBoard:
+                code = PB_System_UpdateResponse_UpdateResultCode_TargetMismatch;
+                break;
             case FwOtaImageReadError:
             default:
                 code = PB_System_UpdateResponse_UpdateResultCode_StageIntegrityError;

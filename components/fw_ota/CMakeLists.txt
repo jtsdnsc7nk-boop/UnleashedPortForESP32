@@ -6,3 +6,6 @@ idf_component_register(
     INCLUDE_DIRS "." ".."
     REQUIRES furi storage toolbox app_update esp_partition esp_app_format bootloader_support esp_system soc
 )
+if(DEFINED FLIPPER_BOARD AND NOT "${FLIPPER_BOARD}" STREQUAL "")
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE FW_OTA_BOARD="${FLIPPER_BOARD}")
+endif()

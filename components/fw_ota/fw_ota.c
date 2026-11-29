@@ -75,6 +75,8 @@ const char* fw_ota_image_status_str(FwOtaImageStatus status) {
         return "image built for another chip";
     case FwOtaImageWrongProject:
         return "not a furi_esp32 image";
+    case FwOtaImageWrongBoard:
+        return "image built for another board";
     case FwOtaImageReadError:
     default:
         return "read error";
@@ -137,6 +139,18 @@ FwOtaImageStatus fw_ota_inspect_image(const char* path, FwOtaImageInfo* out) {
             status = FwOtaImageWrongProject;
             break;
         }
+#ifdef FW_OTA_BOARD
+        /* Images carry their board in the app version ("2.0.0+lilygo_t_embed_cc1101",
+         * see the top-level CMakeLists). Only accept builds for this board. */
+        {
+            const char* plus = memchr(ad->version, '+', sizeof(ad->version));
+            size_t rest = plus ? sizeof(ad->version) - (size_t)(plus + 1 - ad->version) : 0;
+            if(!plus || strncmp(plus + 1, FW_OTA_BOARD, rest) != 0) {
+                status = FwOtaImageWrongBoard;
+                break;
+            }
+        }
+#endif
         status = FwOtaImageOk;
     } while(0);
 

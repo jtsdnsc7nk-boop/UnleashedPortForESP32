@@ -38,6 +38,7 @@ typedef enum {
     FwOtaImageNotAnImage,     // kein ESP-Image-Header (Magic 0xE9)
     FwOtaImageChipMismatch,   // Image fuer einen anderen Chip gebaut
     FwOtaImageWrongProject,   // App-Descriptor: nicht "furi_esp32"
+    FwOtaImageWrongBoard,     // built for another board (version lacks "+<this board>")
     FwOtaImageReadError,
 } FwOtaImageStatus;
 

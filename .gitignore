@@ -41,3 +41,6 @@ releases/*.zip
 
 # Claude Code local state (settings, memory, locks) - not project source
 .claude/
+
+# release files (tools/unleashed_port/make_release.py)
+/dist/

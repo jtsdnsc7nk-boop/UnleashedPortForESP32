@@ -4,6 +4,8 @@
 
 #include <string.h>
 
+void app_held_log_flush(void); /* main/app_main.c */
+
 #define USJ_LINE_MAX 32
 
 static char s_line[USJ_LINE_MAX];
@@ -13,6 +15,8 @@ bool qflipper_usj_cmd_poll(void) {
     uint8_t buf[64];
     size_t n = furi_hal_usb_serial_jtag_read(buf, sizeof(buf));
     if(n == 0) return false;
+    /* Print logs held while USB was in qFlipper mode now that a host is listening */
+    app_held_log_flush();
 
     bool hit = false;
     for(size_t i = 0; i < n; i++) {

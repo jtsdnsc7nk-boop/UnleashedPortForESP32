@@ -129,6 +129,11 @@ string(REGEX REPLACE ".*\"([^\"]+)\".*" "\\1" PROJECT_VER "${_furi_ver_line}")
 if(NOT PROJECT_VER)
     message(FATAL_ERROR "FURI_ESP32_VERSION not found in components/toolbox/fw_version.h")
 endif()
+# Board tag (semver build metadata): the OTA updater only accepts images for its
+# own board, so a T-Embed update package can't be installed on another board.
+if(DEFINED FLIPPER_BOARD AND NOT "${FLIPPER_BOARD}" STREQUAL "")
+    set(PROJECT_VER "${PROJECT_VER}+${FLIPPER_BOARD}")
+endif()
 message(STATUS "Firmware version (PROJECT_VER): ${PROJECT_VER}")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)

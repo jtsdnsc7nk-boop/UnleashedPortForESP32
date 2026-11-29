@@ -296,3 +296,30 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
    universal remote depends on) never changes. Keep LF line endings: on Windows,
    set `git config core.autocrlf false` in this repo **and in ESP-IDF**, or the
    WIFITE `esp_wps.c` check and the `.sh` scripts break.
+
+## Installing (T-Embed CC1101)
+
+`python tools/unleashed_port/make_release.py` writes three files to `dist/`:
+
+- `unleashed-k0zer0-t_embed-<ver>-full.bin`: whole flash image for a first install. Flash it at
+  offset `0x0` with esptool (`python -m esptool --chip esp32s3 write_flash 0x0 <file>`) or the
+  ESP web flasher, with the T-Embed in normal USB mode.
+- `unleashed-k0zer0-t_embed-<ver>-parts.zip`: bootloader, partition table, app and OTA data with
+  `flash_args`, for `esptool write_flash @flash_args`.
+- `unleashed-k0zer0-t_embed-<ver>-qflipper.tgz`: qFlipper "Install from file" package for a
+  T-Embed already running this port. qFlipper uploads the folder inside it to `/ext/update/` and
+  starts the update from `update.fuf`, which on this port is the ESP32 app image; the updater
+  checks it is an ESP32-S3 `furi_esp32` image whose version carries `+lilygo_t_embed_cc1101`
+  (images for other boards are refused) and flashes it into the inactive OTA slot.
+
+**Known issue: the qFlipper upload of the 3.7 MB image still times out** (it reached 55%+ in the
+last test, up from 14%). Fixed so far: console logging stalled in qFlipper mode (logs are now held
+in RAM and printed when the PC next writes to the debug port), and upload frames are copied to
+internal DMA RAM before SD writes, since the SD driver's PSRAM bounce path stalls (an SD-only test
+writing from a PSRAM buffer froze the device). Still open: the remaining stall in long RPC writes to
+the SD card. Until then, install with the full image above.
+
+Firmware identity: device info reports "2.0.0 Unleashed by k0zer0", branch `unleashed-k0zer0`,
+origin `Unleashed`/`k0zer0`, and the git commit. The Wi-Fi firmware and SD updaters no longer pull
+from the original port's server (that would replace this firmware); set `BOARD_FW_OTA_URL` /
+`BOARD_SD_UPDATE_URL` to use your own release folder.

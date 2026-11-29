@@ -9,6 +9,8 @@
 #include <toolbox/path.h>
 
 #include <pb_decode.h>
+#include <esp_heap_caps.h>
+#include <esp_memory_utils.h>
 #include <storage.pb.h>
 #include <flipper.pb.h>
 #include <esp_log.h>
@@ -410,6 +412,32 @@ static void rpc_system_storage_read_process(const PB_Main* request, void* contex
     storage_file_free(file);
 }
 
+/* Upload frames are decoded into heap buffers, which land in PSRAM once internal
+ * RAM runs low. The SD driver then takes its PSRAM bounce path, and long
+ * uploads (qFlipper's 3.7 MB firmware package) crawled and stalled there.
+ * Copy each frame into internal DMA-capable RAM first, so the SD write always
+ * takes the direct DMA path. */
+#define RPC_STORAGE_WRITE_BOUNCE 1024
+static uint8_t* rpc_storage_write_bounce = NULL;
+
+static size_t rpc_storage_file_write_dma(File* file, const uint8_t* data, size_t size) {
+    if(!esp_ptr_external_ram(data)) return storage_file_write(file, data, size);
+    if(!rpc_storage_write_bounce) {
+        rpc_storage_write_bounce = heap_caps_aligned_alloc(
+            4, RPC_STORAGE_WRITE_BOUNCE, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+        if(!rpc_storage_write_bounce) return storage_file_write(file, data, size);
+    }
+    size_t done = 0;
+    while(done < size) {
+        size_t n = size - done > RPC_STORAGE_WRITE_BOUNCE ? RPC_STORAGE_WRITE_BOUNCE : size - done;
+        memcpy(rpc_storage_write_bounce, data + done, n);
+        size_t w = storage_file_write(file, rpc_storage_write_bounce, n);
+        done += w;
+        if(w != n) break;
+    }
+    return done;
+}
+
 static void rpc_system_storage_write_process(const PB_Main* request, void* context) {
     furi_assert(request);
     furi_assert(context);
@@ -454,7 +482,7 @@ static void rpc_system_storage_write_process(const PB_Main* request, void* conte
            request->content.storage_write_request.file.data->size) {
             uint8_t* buffer = request->content.storage_write_request.file.data->bytes;
             size_t buffer_size = request->content.storage_write_request.file.data->size;
-            size_t written_size = storage_file_write(file, buffer, buffer_size);
+            size_t written_size = rpc_storage_file_write_dma(file, buffer, buffer_size);
             fs_operation_success = (written_size == buffer_size);
         }
 
@@ -471,7 +499,8 @@ static void rpc_system_storage_write_process(const PB_Main* request, void* conte
         }
     }
 
-    ESP_LOGI(TAG, "write: has_next=%d send_response=%d fs_ok=%d status=%d",
+    /* Per-frame: debug level only (a 3.7 MB upload is ~7000 frames) */
+    ESP_LOGD(TAG, "write: has_next=%d send_response=%d fs_ok=%d status=%d",
         request->has_next, send_response, fs_operation_success, command_status);
 
     if(send_response) {
