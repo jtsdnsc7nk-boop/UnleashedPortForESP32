@@ -257,6 +257,45 @@ static bool loader_is_external_fap_path(const char* name) {
     return extension && (strcmp(extension, ".fap") == 0);
 }
 
+/* ESP32 app pack. Catalog apps installed from qUnleashed (or any Flipper Zero app store) are
+ * ARM Cortex-M binaries, which this CPU cannot run. tools/unleashed_port/atp_autoport.py builds
+ * the same apps from source for the ESP32 into /ext/apps_esp32/<appid>.fap; when an ARM .fap
+ * is launched, the loader runs the ESP32 build with the same file name instead. The ARM file
+ * stays where the installer put it, so the store still sees the app as installed. */
+#define LOADER_ESP32_PACK_DIR EXT_PATH("apps_esp32")
+#define LOADER_ELF_MACHINE_ARM 40
+
+static bool loader_fap_is_arm(Storage* storage, const char* path) {
+    uint8_t hdr[20] = {0};
+    bool arm = false;
+    File* file = storage_file_alloc(storage);
+    if(storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING) &&
+       storage_file_read(file, hdr, sizeof(hdr)) == sizeof(hdr) && hdr[0] == 0x7F &&
+       hdr[1] == 'E' && hdr[2] == 'L' && hdr[3] == 'F') {
+        arm = (uint16_t)(hdr[18] | (hdr[19] << 8)) == LOADER_ELF_MACHINE_ARM;
+    }
+    storage_file_close(file);
+    storage_file_free(file);
+    return arm;
+}
+
+/* Returns true and fills `resolved` when `path` is an ARM .fap. `resolved` then holds the ESP32
+ * pack build, or stays empty when the pack has none. */
+static bool loader_resolve_esp32_pack(Storage* storage, const char* path, FuriString* resolved) {
+    furi_string_reset(resolved);
+    if(!loader_fap_is_arm(storage, path)) return false;
+
+    const char* base = strrchr(path, '/');
+    base = base ? base + 1 : path;
+    FuriString* candidate = furi_string_alloc_printf("%s/%s", LOADER_ESP32_PACK_DIR, base);
+    if(storage_file_exists(storage, furi_string_get_cstr(candidate)) &&
+       !loader_fap_is_arm(storage, furi_string_get_cstr(candidate))) {
+        furi_string_set(resolved, candidate);
+    }
+    furi_string_free(candidate);
+    return true;
+}
+
 static LoaderStatus loader_start_external_fap(
     Loader* loader,
     const char* path,
@@ -264,6 +303,26 @@ static LoaderStatus loader_start_external_fap(
     FuriString* error_message) {
     LoaderStatus status = LoaderStatusErrorInternal;
     Storage* storage = furi_record_open(RECORD_STORAGE);
+
+    FuriString* pack_path = furi_string_alloc();
+    if(loader_resolve_esp32_pack(storage, path, pack_path)) {
+        if(furi_string_empty(pack_path)) {
+            const char* base = strrchr(path, '/');
+            FURI_LOG_E(TAG, "%s is a Flipper Zero (ARM) app with no ESP32 build", path);
+            if(error_message) {
+                furi_string_printf(
+                    error_message,
+                    "\"%s\" is a Flipper Zero\n(ARM) app. No ESP32 build\nin /ext/apps_esp32",
+                    base ? base + 1 : path);
+            }
+            furi_string_free(pack_path);
+            furi_record_close(RECORD_STORAGE);
+            return LoaderStatusErrorInternal;
+        }
+        FURI_LOG_I(TAG, "%s is ARM; running ESP32 build %s", path, furi_string_get_cstr(pack_path));
+        path = furi_string_get_cstr(pack_path);
+    }
+
     FlipperApplication* app = flipper_application_alloc(storage, firmware_api_interface);
 
     do {
@@ -359,6 +418,7 @@ static LoaderStatus loader_start_external_fap(
         }
     }
 
+    furi_string_free(pack_path);
     furi_record_close(RECORD_STORAGE);
     return status;
 }
