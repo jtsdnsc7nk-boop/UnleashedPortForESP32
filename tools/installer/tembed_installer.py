@@ -34,7 +34,7 @@ import esptool
 import serial.tools.list_ports
 
 APP_NAME = "k0zer0 Unleashed Installer"
-APP_VERSION = "1.0.0"
+APP_VERSION = "0.2.0"
 BOARD_TAG = "+lilygo_t_embed_cc1101"
 ESPRESSIF_VID = 0x303A  # ESP32-S3 built-in USB (USB-Serial/JTAG)
 FLIPPER_VID = 0x0483  # this port's qFlipper mode (Flipper USB IDs); esptool can't use it

@@ -6,7 +6,7 @@
 #define FURI_ESP32_PROJECT_AUTHOR "by k0zer0"
 /* Built on Sor3nt's Flipper-Zero-ESP32-Port and Unleashed firmware (see NOTICE-UNLEASHED.md) */
 
-#define FURI_ESP32_VERSION      "2.0.0"
+#define FURI_ESP32_VERSION      "0.2.0"
 #define FURI_ESP32_VERSION_NAME "Unleashed port by k0zer0"
 /* What apps (qUnleashed, Flipper app, qFlipper) show as the firmware version */
 #define FURI_ESP32_FW_VERSION   FURI_ESP32_VERSION " by k0zer0"
