@@ -7,6 +7,9 @@
 #ifndef FW_GIT_HASH
 #define FW_GIT_HASH "unknown"
 #endif
+#ifndef FW_BUILD_DATE
+#define FW_BUILD_DATE __DATE__
+#endif
 #ifndef FW_GIT_DIRTY
 #define FW_GIT_DIRTY 0
 #endif
@@ -28,7 +31,7 @@ static Version firmware_version = {
     .git_hash = FW_GIT_HASH,
     .git_branch = FURI_ESP32_GIT_BRANCH,
     .git_branch_num = "0",
-    .build_date = __DATE__,
+    .build_date = FW_BUILD_DATE,
     .version = FURI_ESP32_FW_VERSION,
     .custom_name = NULL,
     .firmware_origin = "Unleashed",

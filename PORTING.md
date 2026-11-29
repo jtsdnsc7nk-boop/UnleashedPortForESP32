@@ -312,14 +312,18 @@ Ratings: **[easy port]** **[needs HAL work]** **[blocked]** **[illegal-skip]**
   checks it is an ESP32-S3 `furi_esp32` image whose version carries `+lilygo_t_embed_cc1101`
   (images for other boards are refused) and flashes it into the inactive OTA slot.
 
-**Known issue: the qFlipper upload of the 3.7 MB image still times out** (it reached 55%+ in the
-last test, up from 14%). Fixed so far: console logging stalled in qFlipper mode (logs are now held
-in RAM and printed when the PC next writes to the debug port), and upload frames are copied to
-internal DMA RAM before SD writes, since the SD driver's PSRAM bounce path stalls (an SD-only test
-writing from a PSRAM buffer froze the device). Still open: the remaining stall in long RPC writes to
-the SD card. Until then, install with the full image above.
+**qFlipper install, how it works.** Writing the 3.7 MB upload to the SD card over RPC stalled (the
+SD driver's PSRAM bounce path; an SD-only test writing from a PSRAM buffer froze the device). So the
+RPC storage handler recognises `/ext/update/<dir>/update.fuf` when it starts with a valid T-Embed
+image and streams it straight into the inactive OTA slot (`fw_ota_stream_*`); `system_update_request`
+on that path then succeeds, and the UPDATE reboot just switches the boot slot. Flash writes run on a
+dedicated task with an internal-RAM stack: Furi threads have PSRAM stacks, and `esp_ota_write` from
+the RPC thread crashed the device. Other fixes on the way: console logs are held in RAM in qFlipper
+mode (the ROM console blocked per character without a host) and printed when the PC next writes to
+the debug port; RPC upload frames are copied to internal DMA RAM before SD writes. Tested: qFlipper
+1.3.3 "Install from file" → Success, device reboots into the new image and reconnects.
 
-Firmware identity: device info reports "2.0.0 Unleashed by k0zer0", branch `unleashed-k0zer0`,
+Firmware identity: device info reports "2.0.0 by k0zer0" (short enough for qFlipper's field), build date as dd-mm-yyyy, branch `unleashed-k0zer0`,
 origin `Unleashed`/`k0zer0`, and the git commit. The Wi-Fi firmware and SD updaters no longer pull
 from the original port's server (that would replace this firmware); set `BOARD_FW_OTA_URL` /
 `BOARD_SD_UPDATE_URL` to use your own release folder.

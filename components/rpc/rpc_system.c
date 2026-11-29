@@ -96,6 +96,16 @@ static void rpc_system_system_reboot_process(const PB_Main* request, void* conte
             return;
         }
 
+        if(fw_ota_stream_is_staged(s_pending_update_path)) {
+            s_pending_update_path[0] = '\0';
+            FURI_LOG_I(TAG, "Reboot (UPDATE): booting the streamed image");
+            if(!fw_ota_stream_activate()) {
+                rpc_send_and_release_empty(
+                    session, request->command_id, PB_CommandStatus_ERROR_APP_CANT_START);
+            }
+            return;
+        }
+
         char args[sizeof(RPC_UPDATER_ARG_PREFIX) + RPC_UPDATE_PATH_MAX];
         snprintf(args, sizeof(args), RPC_UPDATER_ARG_PREFIX "%s", s_pending_update_path);
         s_pending_update_path[0] = '\0';
@@ -151,6 +161,11 @@ static void rpc_system_system_update_process(const PB_Main* request, void* conte
     } else if(!fw_ota_is_supported()) {
         /* Single-App-Partitionslayout (kein ota_0/ota_1) → nur USB-/Web-Flasher. */
         code = PB_System_UpdateResponse_UpdateResultCode_StageMissing;
+    } else if(fw_ota_stream_is_staged(path)) {
+        /* Already written to the OTA slot during the upload (qFlipper package) */
+        strncpy(s_pending_update_path, path, RPC_UPDATE_PATH_MAX - 1);
+        s_pending_update_path[RPC_UPDATE_PATH_MAX - 1] = '\0';
+        FURI_LOG_I(TAG, "Update staged in OTA slot: %s", path);
     } else {
         Loader* loader = furi_record_open(RECORD_LOADER);
         bool locked = loader_is_locked(loader);

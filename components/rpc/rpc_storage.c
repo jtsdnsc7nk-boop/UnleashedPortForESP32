@@ -11,6 +11,7 @@
 #include <pb_decode.h>
 #include <esp_heap_caps.h>
 #include <esp_memory_utils.h>
+#include <fw_ota/fw_ota.h>
 #include <storage.pb.h>
 #include <flipper.pb.h>
 #include <esp_log.h>
@@ -438,6 +439,66 @@ static size_t rpc_storage_file_write_dma(File* file, const uint8_t* data, size_t
     return done;
 }
 
+/* qFlipper "Install from file": the package's update.fuf (the ESP32 app image) is
+ * streamed straight into the inactive OTA slot instead of the SD card, where a
+ * 3.7 MB RPC upload stalled. Other files under /ext/update are written normally. */
+static bool rpc_storage_fw_stream_active = false;
+static uint32_t rpc_storage_fw_stream_cmd = 0;
+static bool rpc_storage_fw_stream_failed = false;
+
+static bool rpc_storage_is_fw_stream_path(const char* path) {
+    static const char prefix[] = "/ext/update/";
+    static const char suffix[] = "/update.fuf";
+    size_t len = strlen(path);
+    return strncmp(path, prefix, sizeof(prefix) - 1) == 0 && len > sizeof(suffix) - 1 &&
+           strcmp(path + len - (sizeof(suffix) - 1), suffix) == 0;
+}
+
+/* Returns true when the frame was handled here (streamed, failed or swallowed). */
+static bool rpc_storage_fw_stream_frame(RpcStorageSystem* rpc_storage, const PB_Main* request) {
+    RpcSession* session = rpc_storage->session;
+    const PB_Storage_WriteRequest* wr = &request->content.storage_write_request;
+    const uint8_t* data = (wr->has_file && wr->file.data) ? wr->file.data->bytes : NULL;
+    size_t size = data ? wr->file.data->size : 0;
+
+    if(rpc_storage_fw_stream_failed && request->command_id == rpc_storage_fw_stream_cmd) {
+        /* rest of a rejected upload: already answered */
+        if(!request->has_next) rpc_storage_fw_stream_failed = false;
+        return true;
+    }
+    rpc_storage_fw_stream_failed = false;
+
+    PB_CommandStatus status = PB_CommandStatus_OK;
+    if(!rpc_storage_fw_stream_active || request->command_id != rpc_storage_fw_stream_cmd) {
+        if(!rpc_storage_is_fw_stream_path(wr->path) || !fw_ota_is_supported()) return false;
+        FwOtaImageStatus st = fw_ota_stream_begin(wr->path, data, size);
+        if(st == FwOtaImageNotAnImage) return false; /* not a firmware image: plain SD file */
+        if(rpc_storage->state == RpcStorageStateWriting) {
+            rpc_system_storage_reset_state(rpc_storage, session, true);
+        }
+        rpc_storage_fw_stream_cmd = request->command_id;
+        if(st == FwOtaImageOk) {
+            rpc_storage_fw_stream_active = true;
+        } else {
+            status = PB_CommandStatus_ERROR_STORAGE_INVALID_PARAMETER;
+        }
+    } else if(size && !fw_ota_stream_write(data, size)) {
+        status = PB_CommandStatus_ERROR_STORAGE_INTERNAL;
+    }
+
+    if(status == PB_CommandStatus_OK && !request->has_next) {
+        if(!fw_ota_stream_end()) status = PB_CommandStatus_ERROR_STORAGE_INTERNAL;
+        rpc_storage_fw_stream_active = false;
+        rpc_send_and_release_empty(session, request->command_id, status);
+    } else if(status != PB_CommandStatus_OK) {
+        fw_ota_stream_abort();
+        rpc_storage_fw_stream_active = false;
+        rpc_storage_fw_stream_failed = request->has_next;
+        rpc_send_and_release_empty(session, request->command_id, status);
+    }
+    return true;
+}
+
 static void rpc_system_storage_write_process(const PB_Main* request, void* context) {
     furi_assert(request);
     furi_assert(context);
@@ -450,6 +511,11 @@ static void rpc_system_storage_write_process(const PB_Main* request, void* conte
     furi_assert(session);
 
     bool fs_operation_success = true;
+
+    if(path_contains_only_ascii(request->content.storage_write_request.path) &&
+       rpc_storage_fw_stream_frame(rpc_storage, request)) {
+        return;
+    }
 
     if(!path_contains_only_ascii(request->content.storage_write_request.path)) {
         rpc_storage->current_command_id = request->command_id;

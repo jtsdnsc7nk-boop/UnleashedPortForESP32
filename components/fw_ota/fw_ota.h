@@ -51,6 +51,25 @@ typedef struct {
     uint32_t size;         // Dateigroesse
 } FwOtaImageInfo;
 
+/* ---- Streaming install (qFlipper "Install from file") --------------------
+ * qFlipper uploads the package's update.fuf (= the ESP32 app image) to
+ * /ext/update/<dir>/ and then asks to update from it. Writing 3.7 MB to the SD
+ * card over RPC stalled, so the RPC storage handler streams that file straight
+ * into the inactive OTA slot instead. */
+
+/** Check the first bytes of an image (header + app descriptor). */
+FwOtaImageStatus fw_ota_check_image_header(const uint8_t* data, size_t len, FwOtaImageInfo* out);
+/** Start a streamed install; data must hold at least the first 288 bytes. */
+FwOtaImageStatus fw_ota_stream_begin(const char* path, const uint8_t* data, size_t len);
+bool fw_ota_stream_write(const uint8_t* data, size_t len);
+/** Finish: validates the image (SHA). On success the image is staged for path. */
+bool fw_ota_stream_end(void);
+void fw_ota_stream_abort(void);
+/** true if path names a successfully streamed, not yet activated image. */
+bool fw_ota_stream_is_staged(const char* path);
+/** Boot the staged image (sets the boot partition, marker, qFlipper resume, reboots). */
+bool fw_ota_stream_activate(void);
+
 /** true, wenn eine inaktive OTA-Partition existiert (Dual-OTA-Layout). */
 bool fw_ota_is_supported(void);
 

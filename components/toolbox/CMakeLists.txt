@@ -72,5 +72,7 @@ if(GIT_FOUND)
         endif()
     endif()
 endif()
+# Flipper format (dd-mm-yyyy): qFlipper shows nothing for other formats.
+string(TIMESTAMP FW_BUILD_DATE "%d-%m-%Y")
 set_source_files_properties(version.c PROPERTIES COMPILE_DEFINITIONS
-    "FW_GIT_HASH=\"${FW_GIT_HASH}\";FW_GIT_DIRTY=${FW_GIT_DIRTY}")
+    "FW_GIT_HASH=\"${FW_GIT_HASH}\";FW_GIT_DIRTY=${FW_GIT_DIRTY};FW_BUILD_DATE=\"${FW_BUILD_DATE}\"")

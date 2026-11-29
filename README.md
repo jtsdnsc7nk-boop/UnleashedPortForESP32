@@ -27,10 +27,9 @@ table, app and OTA data with `flash_args`; unzip and run
 
 **qFlipper (Install from file)** — `unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz`, for a T-Embed
 already running this port: put the device in qFlipper mode (desktop, rotate left, *Enable
-qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The device only accepts
-images built for the T-Embed CC1101.
-> ⚠️ Known issue: the qFlipper upload of the 3.7 MB image can still time out partway. If it does,
-> use the full image above.
+qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The image is written
+straight into the spare firmware slot while it uploads (about a minute), then the T-Embed reboots
+into it and reconnects to qFlipper. The device only accepts images built for the T-Embed CC1101.
 
 **Apps from qUnleashed / the app catalog** run from ESP32 builds in `/ext/apps_esp32/` on the SD
 card; build them with `tools/unleashed_port/atp_autoport.py` (see PORTING.md).
