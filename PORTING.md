@@ -160,7 +160,7 @@ Not buildable without real porting (179): apps that program STM32 peripherals di
 125 kHz RFID, C++ runtime or bundled crypto libraries. `report.md` in the pack output lists each app
 with its reason.
 
-The built pack is kept outside the repository (`C:z\outtp_esp32\pack_finalpps_esp32`, 8.6 MB)
+The built pack is kept outside the repository (`C:\fz\out\atp_esp32\pack_final\apps_esp32`, 8.6 MB)
 because the apps carry their own licenses; copy it to `/ext/apps_esp32/` on the SD card. Rebuild any
 time with:
 
