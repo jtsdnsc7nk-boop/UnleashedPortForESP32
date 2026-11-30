@@ -14,6 +14,15 @@
 #define FW_GIT_DIRTY 0
 #endif
 
+/* See FURI_ESP32_DEV_BUILD in fw_version.h: a dev build shows "Dev <hash> by
+ * k0zer0" (both plain string literals at this point, so the compiler just
+ * concatenates them) instead of the release version string. */
+#if FURI_ESP32_DEV_BUILD
+#define FURI_ESP32_DISPLAY_VERSION "Dev " FW_GIT_HASH " by k0zer0"
+#else
+#define FURI_ESP32_DISPLAY_VERSION FURI_ESP32_FW_VERSION
+#endif
+
 struct Version {
     const char* git_hash;
     const char* git_branch;
@@ -32,7 +41,7 @@ static Version firmware_version = {
     .git_branch = FURI_ESP32_GIT_BRANCH,
     .git_branch_num = "0",
     .build_date = FW_BUILD_DATE,
-    .version = FURI_ESP32_FW_VERSION,
+    .version = FURI_ESP32_DISPLAY_VERSION,
     .custom_name = NULL,
     .firmware_origin = "Unleashed",
     .git_origin = FURI_ESP32_GIT_ORIGIN,

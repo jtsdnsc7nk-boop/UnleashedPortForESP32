@@ -106,6 +106,7 @@ bootloader, partition table, app and OTA data with `flash_args`; unzip and run
 | 🧩 **Apps** | Install apps from **qUnleashed** and the Flipper app catalog (ESP32 builds in `/ext/apps_esp32/`), JS scripting |
 | 🖥️ **qFlipper** | Device info, file manager and firmware updates through *Install from file* |
 | 🎨 **Unleashed UI** | Menu styles (grid, Macintosh, 3D), dolphin animations, asset packs |
+| 🎵 **Music Player** | Plays `.fmf` ringtones/jingles over the T-Embed's speaker — piano-key visualizer, play/pause, volume and tempo |
 
 See [PORTING.md](PORTING.md) for exactly what was ported from Unleashed, how it was adapted to the
 ESP32 and what was left out (and why).
@@ -113,7 +114,8 @@ ESP32 and what was left out (and why).
 ## 🧩 Apps
 
 **Built in:** Sub-GHz and Sub-GHz Remote, NFC, Infrared, Bad USB, U2F, Bluetooth, WiFi tools,
-JS Runner, Archive, games (Doom, Wolf3D, Snake), and the settings and UI from Unleashed.
+JS Runner, Archive, Music Player, games (Doom, Wolf3D, Snake), and the settings and UI from
+Unleashed.
 
 **More apps:** install them from **qUnleashed** or the Flipper app catalog like on a real Flipper.
 The device runs ESP32 builds of catalog apps from `/ext/apps_esp32/` on the SD card; they are
@@ -136,6 +138,7 @@ The base port's full per-app list is in [docs/UPSTREAM_README.md](docs/UPSTREAM_
 | `/ext/apps_data/nfc/plugins/` | NFC card-parser plugins (.fal) |
 | `/ext/apps_data/js_app/plugins/` | JS module bindings (.fal), including the updated `js_badusb.fal` (replace the older file; other plugins are unchanged). |
 | `/ext/apps_data/doom/doom1.wad` | Doom |
+| `/ext/apps_data/music_player/` | Music Player's songs, incl. the bundled `Marble_Machine.fmf` demo |
 | `/ext/badusb/` | Bad USB scripts + `assets/layouts/*.kl` |
 | `/ext/badusb/UberGuidoZ/` | 28 hand-picked scripts from [UberGuidoZ's Flipper repo](https://github.com/UberGuidoZ/Flipper) (and two folders collected inside it), checked against this port ([list](sdcard/badusb/UberGuidoZ/README.md)) |
 | `/ext/infrared/assets/` | Universal remote DBs (`tv.ir`, `ac.ir`, `audio.ir`, `projectors.ir`, `fans.ir`, `leds.ir`) |
@@ -251,6 +254,8 @@ Boards: `t_embed` (default), `esp32s3`, `paradoxt`, `thorchimera`, `thormini`, `
   contributors: the ESP32 base this port is built on.
 - **[UberGuidoZ](https://github.com/UberGuidoZ/Flipper)** and the script authors credited in
   [sdcard/badusb/UberGuidoZ](sdcard/badusb/UberGuidoZ/README.md) (GPL-3.0) for the Bad USB pack.
+- **[xMasterX / all-the-plugins](https://github.com/xMasterX/all-the-plugins)** (GPL-3.0) for the
+  Music Player app this port's Music Player is based on.
 - **[esptool](https://github.com/espressif/esptool)** by Espressif (GPL-2.0-or-later), used by the
   installer.
 - Port, installer and Unleashed integration: **k0zer0**.

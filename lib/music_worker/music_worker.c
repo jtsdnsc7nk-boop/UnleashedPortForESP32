@@ -31,6 +31,7 @@ ARRAY_DEF(NoteBlockArray, NoteBlock, M_POD_OPLIST); //-V658
 struct MusicWorker {
     FuriThread* thread;
     bool should_work;
+    bool paused; /* set by music_worker_pause/resume; keeps position, silences the speaker */
 
     MusicWorkerCallback callback;
     void* callback_context;
@@ -50,7 +51,10 @@ static int32_t music_worker_thread_callback(void* context) {
     NoteBlockArray_it(it, instance->notes);
     if(furi_hal_speaker_acquire(1000)) {
         while(instance->should_work) {
-            if(NoteBlockArray_end_p(it)) {
+            if(instance->paused) {
+                furi_hal_speaker_stop();
+                furi_delay_ms(10);
+            } else if(NoteBlockArray_end_p(it)) {
                 NoteBlockArray_it(it, instance->notes);
                 furi_delay_ms(10);
             } else {
@@ -79,12 +83,15 @@ static int32_t music_worker_thread_callback(void* context) {
 
                 furi_hal_speaker_stop();
                 furi_hal_speaker_start(frequency, volume);
-                while(instance->should_work && furi_get_tick() < next_tick) {
+                while(instance->should_work && !instance->paused && furi_get_tick() < next_tick) {
                     volume *= 0.9945679;
                     furi_hal_speaker_set_volume(volume);
                     furi_delay_ms(2);
                 }
-                NoteBlockArray_next(it);
+                furi_hal_speaker_stop();
+                if(!instance->paused) {
+                    NoteBlockArray_next(it);
+                }
             }
         }
 
@@ -489,6 +496,7 @@ void music_worker_start(MusicWorker* instance) {
     furi_assert(instance);
     furi_assert(instance->should_work == false);
 
+    instance->paused = false;
     instance->should_work = true;
     furi_thread_start(instance->thread);
 }
@@ -499,6 +507,19 @@ void music_worker_stop(MusicWorker* instance) {
 
     instance->should_work = false;
     furi_thread_join(instance->thread);
+    instance->paused = false;
+}
+
+void music_worker_pause(MusicWorker* instance) {
+    furi_assert(instance);
+    if(!instance->should_work) return; /* already stopped */
+    instance->paused = true;
+}
+
+void music_worker_resume(MusicWorker* instance) {
+    furi_assert(instance);
+    if(!instance->should_work) return;
+    instance->paused = false;
 }
 
 bool music_worker_is_playing(MusicWorker* instance) {

@@ -1,0 +1,16 @@
+App(
+    appid="music_player",
+    name="Music Player",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="music_player_app",
+    requires=[
+        "gui",
+        "dialogs",
+        "storage",
+    ],
+    stack_size=2 * 1024,
+    order=83,
+    icon="I_music_10px",
+    fap_category="Media",
+    fap_libs=["music_worker"],
+)

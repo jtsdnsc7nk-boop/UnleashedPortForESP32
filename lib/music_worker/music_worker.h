@@ -34,4 +34,10 @@ void music_worker_start(MusicWorker* instance);
 
 void music_worker_stop(MusicWorker* instance);
 
+/** Pause playback in place (speaker goes quiet, position is kept). No-op if not playing. */
+void music_worker_pause(MusicWorker* instance);
+
+/** Resume playback after music_worker_pause(). No-op if not playing. */
+void music_worker_resume(MusicWorker* instance);
+
 bool music_worker_is_playing(MusicWorker* instance);

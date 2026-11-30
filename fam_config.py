@@ -57,6 +57,7 @@ APPS = [
     "wifi",
     "ota_updater",
     "streaming",
+    "music_player",
     "nrf24",
     "ble_spam",
     "js_app",
