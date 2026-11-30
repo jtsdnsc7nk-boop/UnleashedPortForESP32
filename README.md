@@ -101,7 +101,7 @@ bootloader, partition table, app and OTA data with `flash_args`; unzip and run
 | 📡 **Sub-GHz** | CC1101 RX/TX, Unleashed decoders and protocols, RAW record & edit, frequency analyzer. Rolling codes are **decode-only**. |
 | 🪪 **NFC** | PN532 reader with the Unleashed NFC stack: MIFARE Classic / Plus SL3 / Ultralight AES, card parsers, key dictionaries |
 | 🔴 **Infrared** | Learn, replay and universal remotes (TV, AC, audio, projectors, fans, LEDs) |
-| ⌨️ **Bad USB & HID** | Ducky scripts over USB, keyboard layouts, BLE HID remotes |
+| ⌨️ **Bad USB & HID** | Ducky scripts over USB, keyboard layouts, BLE HID remotes, and a pack of [UberGuidoZ scripts](sdcard/badusb/UberGuidoZ/README.md) |
 | 🔵 **Bluetooth** | BLE serial profiles for the Flipper mobile app, plus Bluetooth apps from the catalog |
 | 🧩 **Apps** | Install apps from **qUnleashed** and the Flipper app catalog (ESP32 builds in `/ext/apps_esp32/`), JS scripting |
 | 🖥️ **qFlipper** | Device info, file manager and firmware updates through *Install from file* |
@@ -137,6 +137,7 @@ The base port's full per-app list is in [docs/UPSTREAM_README.md](docs/UPSTREAM_
 | `/ext/apps_data/js_app/plugins/` | JS module bindings (.fal), including the updated `js_badusb.fal` (replace the older file; other plugins are unchanged). |
 | `/ext/apps_data/doom/doom1.wad` | Doom |
 | `/ext/badusb/` | Bad USB scripts + `assets/layouts/*.kl` |
+| `/ext/badusb/UberGuidoZ/` | 21 hand-picked scripts from [UberGuidoZ's Flipper repo](https://github.com/UberGuidoZ/Flipper), checked against this port ([list](sdcard/badusb/UberGuidoZ/README.md)) |
 | `/ext/infrared/assets/` | Universal remote DBs (`tv.ir`, `ac.ir`, `audio.ir`, `projectors.ir`, `fans.ir`, `leds.ir`) |
 | `/ext/nfc/assets/` | MIFARE & EMV dictionaries |
 | `/ext/subghz/assets/` | SubGHz keystores + `dangerous_settings` |
@@ -248,6 +249,8 @@ Boards: `t_embed` (default), `esp32s3`, `paradoxt`, `thorchimera`, `thormini`, `
   team and contributors (GPL-3.0), built on the **Flipper Zero firmware** by Flipper Devices.
 - **[Flipper-Zero-ESP32-Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)** by Sor3nt and
   contributors: the ESP32 base this port is built on.
+- **[UberGuidoZ](https://github.com/UberGuidoZ/Flipper)** and the script authors credited in
+  [sdcard/badusb/UberGuidoZ](sdcard/badusb/UberGuidoZ/README.md) (GPL-3.0) for the Bad USB pack.
 - **[esptool](https://github.com/espressif/esptool)** by Espressif (GPL-2.0-or-later), used by the
   installer.
 - Port, installer and Unleashed integration: **k0zer0**.
