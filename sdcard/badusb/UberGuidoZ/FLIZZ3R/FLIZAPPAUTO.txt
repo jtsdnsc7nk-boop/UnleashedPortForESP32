@@ -1,0 +1,17 @@
+REM Author: FLIZZ3R
+REM OBJECTIVE: COOL search and open flipper app android
+REM k0zer0 Unleashed32 note: the original GOODUSB marker line was removed here.
+REM It isn't a real command on this port's Bad USB parser (which treats any
+REM unrecognized line as an error and stops the script); it was just a
+REM metadata tag in the source collection, not a step the script needs.
+DELAY 300
+GUI f
+DELAY 200
+STRING flipper
+DELAY 300
+ENTER
+ENTER
+DELAY 500
+RIGHTARROW
+DELAY 100
+ENTER

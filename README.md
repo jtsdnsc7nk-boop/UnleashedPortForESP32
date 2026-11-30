@@ -137,7 +137,7 @@ The base port's full per-app list is in [docs/UPSTREAM_README.md](docs/UPSTREAM_
 | `/ext/apps_data/js_app/plugins/` | JS module bindings (.fal), including the updated `js_badusb.fal` (replace the older file; other plugins are unchanged). |
 | `/ext/apps_data/doom/doom1.wad` | Doom |
 | `/ext/badusb/` | Bad USB scripts + `assets/layouts/*.kl` |
-| `/ext/badusb/UberGuidoZ/` | 21 hand-picked scripts from [UberGuidoZ's Flipper repo](https://github.com/UberGuidoZ/Flipper), checked against this port ([list](sdcard/badusb/UberGuidoZ/README.md)) |
+| `/ext/badusb/UberGuidoZ/` | 28 hand-picked scripts from [UberGuidoZ's Flipper repo](https://github.com/UberGuidoZ/Flipper) (and two folders collected inside it), checked against this port ([list](sdcard/badusb/UberGuidoZ/README.md)) |
 | `/ext/infrared/assets/` | Universal remote DBs (`tv.ir`, `ac.ir`, `audio.ir`, `projectors.ir`, `fans.ir`, `leds.ir`) |
 | `/ext/nfc/assets/` | MIFARE & EMV dictionaries |
 | `/ext/subghz/assets/` | SubGHz keystores + `dangerous_settings` |
