@@ -14,7 +14,7 @@ Files are in [`release/`](release/) (check them against `release/SHA256SUMS.txt`
 ### 1. First install: k0zer0 Installer (Windows)
 
 A new T-Embed (LilyGo factory firmware, or anything else) can't talk to qFlipper yet, so the
-first install uses the installer app: `unleashed-k0zer0-t_embed-2.0.0-installer.exe`.
+first install uses the installer app: `unleashed-k0zer0-t_embed-0.2.0-installer.exe`.
 
 1. Download and run the `.exe` (no Python or drivers needed; Windows may show a SmartScreen
    warning for an unsigned app: *More info* > *Run anyway*).
@@ -33,7 +33,7 @@ an ESP32-S3. *Install from file* in the installer takes a newer `*-parts.zip` or
 ### 2. Later updates: qFlipper (Install from file)
 
 Once the port is installed, updates can go through qFlipper with
-`unleashed-k0zer0-t_embed-2.0.0-qflipper.tgz`: put the device in qFlipper mode (desktop, rotate
+`unleashed-k0zer0-t_embed-0.2.0-qflipper.tgz`: put the device in qFlipper mode (desktop, rotate
 left, *Enable qFlipper*), open qFlipper, click *Install from file* and pick the `.tgz`. The image
 is written straight into the spare firmware slot while it uploads (about a minute), then the
 T-Embed reboots into it and reconnects to qFlipper. The device only accepts images built for the
@@ -42,12 +42,12 @@ for the first install. The installer also works for updates.
 
 ### Manual flashing (any OS)
 
-`unleashed-k0zer0-t_embed-2.0.0-full.zip` holds one image for offset `0x0`:
+`unleashed-k0zer0-t_embed-0.2.0-full.zip` holds one image for offset `0x0`:
 ```
 python -m pip install esptool
-python -m esptool --chip esp32s3 -b 460800 write-flash 0x0 unleashed-k0zer0-t_embed-2.0.0-full.bin
+python -m esptool --chip esp32s3 -b 460800 write-flash 0x0 unleashed-k0zer0-t_embed-0.2.0-full.bin
 ```
-or use any ESP web flasher with offset `0x0`. `unleashed-k0zer0-t_embed-2.0.0-parts.zip` holds the
+or use any ESP web flasher with offset `0x0`. `unleashed-k0zer0-t_embed-0.2.0-parts.zip` holds the
 bootloader, partition table, app and OTA data with `flash_args`; unzip and run
 `python -m esptool --chip esp32s3 -b 460800 write-flash @flash_args`.
 

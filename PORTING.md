@@ -336,7 +336,7 @@ mode (the ROM console blocked per character without a host) and printed when the
 the debug port; RPC upload frames are copied to internal DMA RAM before SD writes. Tested: qFlipper
 1.3.3 "Install from file" → Success, device reboots into the new image and reconnects.
 
-Firmware identity: device info reports "2.0.0 by k0zer0" (short enough for qFlipper's field), build date as dd-mm-yyyy, branch `unleashed-k0zer0`,
+Firmware identity: device info reports "0.2.0 by k0zer0" (short enough for qFlipper's field), build date as dd-mm-yyyy, branch `unleashed-k0zer0`,
 origin `Unleashed`/`k0zer0`, and the git commit. The Wi-Fi firmware and SD updaters no longer pull
 from the original port's server (that would replace this firmware); set `BOARD_FW_OTA_URL` /
 `BOARD_SD_UPDATE_URL` to use your own release folder.
